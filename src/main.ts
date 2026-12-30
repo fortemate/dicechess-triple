@@ -417,11 +417,9 @@ async function ranking(game: Run, id?: string) {
     bests = previousName ? updateHolder(bests, previousName, board.me?.name) : (board.bests ?? [])
     const count = markRecords(game.splits, bests, board.me?.name)
     showHolder(bests[reviewRound])
-    status.textContent = count
-      ? `${count} puzzle record${count === 1 ? '' : 's'}`
-      : board.me
-        ? 'Score posted'
-        : 'Entry removed'
+    const updated = board.me ? 'Score posted' : 'Entry removed'
+    const suffix = count === 1 ? '' : 's'
+    status.textContent = count ? count + ' puzzle record' + suffix : updated
     post.textContent = 'Leaderboard'
     post.onclick = () => openLeaderboard(undefined, showScores)
   }

@@ -45,13 +45,102 @@ const tiles = squares.map((sq, i) => {
 const square = (target: EventTarget | null) =>
   (target as Element | null)?.closest<HTMLElement>('[data-square]')?.dataset.square
 
+function pieceLabel(c: string): string {
+  if (c === ' ') return 'empty'
+  return (c === c.toUpperCase() ? 'white ' : 'black ') + nameOf(c)
+}
+
+function tileStatus(chosen: boolean, dest: boolean, playable: boolean) {
+  if (chosen) return 'selected'
+  if (dest) return 'move here'
+  if (playable) return 'playable'
+  return ''
+}
+
+type Highlights = {
+  active: ReadonlySet<string>
+  targets: ReadonlySet<string>
+  selected: string
+  cursor: number
+  last?: string
+}
+
+function renderTile(i: number, c: string, state: Highlights) {
+  const tile = tiles[i]
+  const sq = squares[i]
+  const playable = state.active.has(sq)
+  const dest = state.targets.has(sq)
+  const chosen = sq === state.selected
+  if (tile.dataset.piece !== c) {
+    tile.dataset.piece = c
+    tile.innerHTML =
+      (c === ' ' ? '' : piece(c)) +
+      (i % 8 === 0 ? '<b>' + sq[1] + '</b>' : '') +
+      (i >= 56 ? '<em>' + sq[0] + '</em>' : '')
+  }
+  tile.classList.toggle('king', c === 'k')
+  tile.classList.toggle('enabled', playable)
+  tile.classList.toggle('chosen', chosen)
+  tile.classList.toggle('dest', dest)
+  tile.classList.toggle('take', dest && c !== ' ')
+  tile.classList.toggle('last', state.last === sq)
+  tile.tabIndex = state.cursor === i ? 0 : -1
+  const status = tileStatus(chosen, dest, playable)
+  tile.setAttribute('aria-label', [sq, pieceLabel(c), status].filter(Boolean).join(', '))
+}
+
+function playAnimation(animation: string | undefined, playing: boolean): void {
+  if (!animation || reduced.matches) return
+  const from = squares.indexOf(animation.slice(0, 2))
+  const to = squares.indexOf(animation.slice(2, 4))
+  const dx = (from % 8) - (to % 8)
+  const dy = Math.floor(from / 8) - Math.floor(to / 8)
+  tiles[to]
+    .querySelector('.piece')
+    ?.animate(
+      [
+        { transform: `translate(${(dx * 100) / 0.88}%,${(dy * 100) / 0.88}%)` },
+        { transform: 'translate(0,0)' },
+      ],
+      { duration: playing ? 120 : 285, easing: 'cubic-bezier(.16,.76,.35,1)' },
+    )
+}
+
+function countFace(roll: string, face: string) {
+  let count = 0
+  for (const die of roll) if (die === face) count++
+  return count
+}
+
+function renderDice(
+  roll: string,
+  remaining: string,
+  playing: boolean,
+  available: ReadonlySet<string>,
+) {
+  const dice = Array.from(roll, (face, i) => {
+    // Match remaining copies from the right so identical dice are spent from the left.
+    const used = countFace(remaining, face) < countFace(roll.slice(i), face)
+    let status = ''
+    if (used) status = 'used'
+    else if (playing && !available.has(face)) status = 'blocked'
+    const disabled = status || !playing ? 'disabled' : ''
+    const checkmark = used ? '<span>✓</span>' : ''
+    return `<button data-face="${face}" class="die ${status}" aria-label="${nameOf(face)} ${status}" ${disabled}>${piece(face)}${checkmark}</button>`
+  }).join('')
+  if (lastDice !== dice || !$('dice').childElementCount) {
+    lastDice = dice
+    $('dice').innerHTML = dice
+  }
+}
+
 export function showBoard(
   turn: Position,
   roll: string,
   selected: string,
   cursor: number,
   animation?: string,
-) {
+): void {
   const pieces = cells(turn.dfen)
   const playing = cursor >= 0
   const moves = playing ? Object.keys(turn.moves) : []
@@ -61,64 +150,13 @@ export function showBoard(
   )
   $('board').inert = !playing
   $('trail').innerHTML = ''
-  for (const [i, tile] of tiles.entries()) {
-    const sq = squares[i],
-      c = pieces[i]
-    if (tile.dataset.piece !== c) {
-      tile.dataset.piece = c
-      tile.innerHTML =
-        (c === ' ' ? '' : piece(c)) +
-        (i % 8 === 0 ? '<b>' + sq[1] + '</b>' : '') +
-        (i >= 56 ? '<em>' + sq[0] + '</em>' : '')
-    }
-    const label = c === ' ' ? 'empty' : (c === c.toUpperCase() ? 'white ' : 'black ') + nameOf(c)
-    const playable = active.has(sq)
-    const dest = targets.has(sq)
-    tile.classList.toggle('king', c === 'k')
-    tile.classList.toggle('enabled', playable)
-    tile.classList.toggle('chosen', sq === selected)
-    tile.classList.toggle('dest', dest)
-    tile.classList.toggle('take', dest && c !== ' ')
-    tile.classList.toggle('last', animation?.slice(2, 4) === sq)
-    tile.tabIndex = cursor === i ? 0 : -1
-    tile.setAttribute(
-      'aria-label',
-      [sq, label, sq === selected ? 'selected' : dest ? 'move here' : playable ? 'playable' : '']
-        .filter(Boolean)
-        .join(', '),
-    )
-  }
-  if (animation && !reduced.matches) {
-    const from = squares.indexOf(animation.slice(0, 2)),
-      to = squares.indexOf(animation.slice(2, 4))
-    const dx = (from % 8) - (to % 8),
-      dy = Math.floor(from / 8) - Math.floor(to / 8)
-    tiles[to]
-      .querySelector('.piece')
-      ?.animate(
-        [
-          { transform: `translate(${(dx * 100) / 0.88}%,${(dy * 100) / 0.88}%)` },
-          { transform: 'translate(0,0)' },
-        ],
-        { duration: playing ? 120 : 285, easing: 'cubic-bezier(.16,.76,.35,1)' },
-      )
-  }
-  const remaining = faces(turn.dfen)
-  const available = [...active].map((s) => pieces[squares.indexOf(s)])
-  const dice = [...roll]
-    .map((face, i) => {
-      const used =
-        remaining.split(face).length - 1 < [...roll.slice(i)].filter((c) => c === face).length
-      const blocked = playing && !available.includes(face)
-      const status = used ? 'used' : blocked ? 'blocked' : ''
-      return `<button data-face="${face}" class="die ${status}" aria-label="${nameOf(face)} ${status}" ${status || !playing ? 'disabled' : ''}>${piece(face)}${used ? '<span>✓</span>' : ''}</button>`
-    })
-    .join('')
-  if (lastDice !== dice || !$('dice').childElementCount) {
-    lastDice = dice
-    $('dice').innerHTML = dice
-  }
+  const state = { active, targets, selected, cursor, last: animation?.slice(2, 4) }
+  for (const i of tiles.keys()) renderTile(i, pieces[i], state)
+  playAnimation(animation, playing)
+  const available = new Set(Array.from(active, (sq) => pieces[squares.indexOf(sq)]))
+  renderDice(roll, faces(turn.dfen), playing, available)
 }
+
 export function focusSquare(i: number) {
   tiles[i].focus({ preventScroll: true })
 }
@@ -145,7 +183,7 @@ export function bindBoard(
       if (sq) choose(squares.indexOf(sq))
     }
   }
-  type Drag = { id: number; start: string; x: number; y: number; ghost?: Element }
+  type Drag = { id: number; start: string; x: number; y: number; ghost?: SVGElement }
   let drag: Drag | undefined
   const clear = () => {
     if (!drag) return
@@ -161,7 +199,7 @@ export function bindBoard(
     board.setPointerCapture(e.pointerId)
   }
   board.onpointermove = (e) => {
-    if (!drag || drag.id !== e.pointerId || board.inert) return
+    if (drag?.id !== e.pointerId || board.inert) return
     const tile = tiles[squares.indexOf(drag.start)]
     if (
       !drag.ghost &&
@@ -178,11 +216,10 @@ export function bindBoard(
       drag.ghost = ghost
     }
     if (drag.ghost)
-      (drag.ghost as SVGElement).style.transform =
-        `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%)`
+      drag.ghost.style.transform = `translate(${e.clientX}px,${e.clientY}px) translate(-50%,-50%)`
   }
   board.onpointerup = (e) => {
-    if (!drag || drag.id !== e.pointerId) return
+    if (drag?.id !== e.pointerId) return
     const dest = square(document.elementFromPoint(e.clientX, e.clientY))
     const play = drag.ghost ? drag.start !== dest : drag.start === dest
     clear()

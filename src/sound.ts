@@ -28,7 +28,7 @@ let output: GainNode | undefined
 async function decode(audio: AudioContext, name: Clip) {
   try {
     const bytes = atob(clips[name].split(',')[1])
-    const data = Uint8Array.from(bytes, (byte) => byte.charCodeAt(0))
+    const data = Uint8Array.from(bytes, (byte) => byte.codePointAt(0)!)
     buffers[name] = await audio.decodeAudioData(data.buffer)
   } catch {
     // Use the synthesized cue if this browser can't decode MP3s.

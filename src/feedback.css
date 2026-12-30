@@ -54,14 +54,12 @@
   width: 13%;
   left: -7%;
   top: -15%;
-  animation: twinkle 0.4s 0.17s ease-out both;
 }
 #flash .spark:last-of-type {
   left: auto;
   right: -7%;
   top: auto;
   bottom: -12%;
-  animation-delay: 0.26s;
 }
 #flash .crown {
   position: absolute;
@@ -70,7 +68,6 @@
   z-index: 2;
   filter: drop-shadow(0 0.75cqw var(--ink));
   transform: rotate(-8deg);
-  animation: coronation 0.45s 0.09s both;
 }
 #flash .confetti {
   position: absolute;
@@ -78,17 +75,30 @@
   height: 4%;
   border: 0.29cqw solid var(--ink);
   border-radius: 22%;
-  animation: shower 0.79s linear both;
-}
-#finish.personal .final-score .icon,
-#finish.perfect .final-score .icon {
-  animation: twinkle 0.58s ease-out;
 }
 #finish.perfect #stats b {
   color: var(--ink);
   background: var(--green);
   border-radius: 4px;
   padding-inline: 0.2em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #flash .spark {
+    animation: twinkle 0.4s 0.17s ease-out both;
+  }
+  #flash .spark:last-of-type {
+    animation-delay: 0.26s;
+  }
+  #flash .crown {
+    animation: coronation 0.45s 0.09s both;
+  }
+  #flash .confetti {
+    animation: shower 0.79s linear both;
+  }
+  #finish.personal .final-score .icon,
+  #finish.perfect .final-score .icon {
+    animation: twinkle 0.58s ease-out;
+  }
 }
 @keyframes twinkle {
   0% {

@@ -1,5 +1,4 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { layoutKey, rank } from './rank.ts'
 
 type Candidate = { p: string; id: string; i: number; n: number; t: string }
@@ -13,13 +12,14 @@ type Audit = {
   refs: [number, number][]
 }
 
-const directory = process.argv[2]
-if (!directory) throw new Error('Usage: node scripts/catalog.ts <private audit directory>')
-const read = (file: string) => readFileSync(join(directory, file), 'utf8')
-const json = <T>(file: string): T => JSON.parse(read(file))
+// Run from the private snapshot directory. Input names are fixed and output
+// stays relative to this script, independent of the working directory.
+if (process.argv.length > 2)
+  throw new Error('Run catalog.ts from the audit directory without arguments')
+const json = <T>(file: string): T => JSON.parse(readFileSync(file, 'utf8'))
 const pool = json<Candidate[]>('valid48.json')
 const rejected = new Set(json<string[]>('ep-reject.json'))
-const source = read('source48.tsv')
+const source = readFileSync('source48.tsv', 'utf8')
   .trim()
   .split('\n')
   .map((row) => row.split('\t'))
@@ -63,13 +63,15 @@ for (const { p, id, n, i, t } of pool) {
 // Give each roll an equal turn while it has candidates. Without this step
 // two bishops and a pawn alone would fill over 40% of the eligible pool.
 const selected: string[] = []
-for (let offset = 0; selected.length < 4000; offset++) {
+let offset = 0
+while (selected.length < 4000) {
   const before = selected.length
   for (const group of groups.values()) {
     if (group[offset]) selected.push(group[offset])
     if (selected.length === 4000) break
   }
   if (selected.length === before) throw new Error('Not enough distinct games')
+  offset++
 }
 
 const ranked = selected.map((p) => ({ p, ...rank(p) })).sort((a, b) => a.score - b.score)
