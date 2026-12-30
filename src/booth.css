@@ -1,0 +1,208 @@
+#booth[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--green);
+  border-color: var(--ink);
+}
+#booth-settings .primary,
+#booth-entry .primary,
+#booth-settings > .tool {
+  width: 100%;
+  margin: 22px 0 0;
+  font-size: 19px;
+  height: 52px;
+  border-radius: 18px;
+}
+#booth-form label {
+  display: block;
+  margin: 24px 0 8px;
+  font-weight: 850;
+}
+#booth-form label span {
+  font-weight: 550;
+}
+#booth-name {
+  font: inherit;
+  font-size: 18px;
+  width: 100%;
+  padding: 12px;
+  background: var(--raised, var(--paper));
+  color: var(--text);
+  border: 2px solid var(--outline);
+  border-radius: 12px;
+}
+#booth-name:focus {
+  outline: 3px solid var(--highlight, #5439cf);
+  outline-offset: 3px;
+}
+#booth-error:not(:empty) {
+  display: block;
+  margin-top: 10px;
+  font-weight: 750;
+  color: var(--alert, #a21d43);
+}
+#booth-standings {
+  margin: 6cqw auto 0;
+  width: 92%;
+  background: var(--panel);
+  border: 2.5px solid var(--outline);
+  border-radius: 4cqw;
+  overflow: hidden;
+  box-shadow: 0 4px var(--ink);
+}
+#booth-title,
+#booth-result,
+#booth-top li {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+}
+#booth-title {
+  color: var(--paper);
+  background: var(--raised, var(--ink));
+  font:
+    900 max(15px, 4cqw)/1.2 'DM Sans',
+    sans-serif;
+  text-transform: none;
+  padding: 2cqw 3cqw;
+}
+#booth-title .icon {
+  color: var(--yellow);
+}
+#booth-title small {
+  margin-left: auto;
+  font-size: 0.78em;
+  font-weight: 600;
+}
+#booth-top {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#booth-empty,
+#booth-top li {
+  padding: 1.35cqw 3cqw;
+  font-weight: 800;
+  font-size: max(14px, 3.8cqw);
+  font-variant-numeric: tabular-nums;
+}
+#booth-empty {
+  padding: 4cqw 3cqw;
+}
+#booth-top li + li {
+  border-top: 1px solid var(--divider, #e4dff4);
+}
+#booth-top li:first-child {
+  background: var(--yellow);
+  color: var(--ink);
+}
+#booth-top li > span {
+  width: 5cqw;
+}
+#booth-top bdi,
+#booth-result bdi {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+  flex: 1;
+  font-weight: 900;
+}
+#booth-result {
+  margin-bottom: 2.5cqw;
+  font-size: max(12px, 3.65cqw);
+  font-weight: 700;
+}
+#booth-result strong:not(:empty) {
+  color: var(--ink);
+  background: var(--green);
+  padding: 0.25em 0.6em;
+  border-radius: 12px;
+}
+#booth-seconds {
+  font-variant-numeric: tabular-nums;
+}
+body[data-booth] #home .pb,
+body[data-booth] .modes,
+body[data-booth] #guide small:has(a) {
+  display: none;
+}
+@media (min-width: 941px), (min-width: 621px) and (orientation: landscape) {
+  body[data-booth] #home {
+    width: min(100%, 47svh);
+  }
+  body[data-booth] h1 {
+    width: 61%;
+    margin-bottom: 7cqw;
+  }
+  body[data-booth] .word {
+    font-size: 21cqw;
+  }
+  body[data-booth] .watch {
+    width: 31%;
+    right: 0;
+  }
+}
+@media (max-width: 760px) {
+  #booth-label {
+    display: none;
+  }
+  #booth {
+    width: 36px;
+    padding: 0;
+  }
+  #booth-standings {
+    width: 100%;
+  }
+}
+@media (max-width: 404px) {
+  #help {
+    font-size: 0;
+    gap: 0;
+    width: 36px;
+    padding: 0;
+  }
+  #help [data-icon] {
+    font-size: 15px;
+  }
+}
+@media (max-width: 940px) and (orientation: portrait), (max-width: 620px) {
+  body[data-booth][data-screen='home'] {
+    --edge: min(86vw, max(206px, 100svh - 550px), 445px);
+  }
+  body[data-booth][data-screen='home'] main {
+    gap: 18px;
+    padding-block: 26px 15px;
+  }
+  #booth-top li {
+    padding-block: 0.68cqw;
+  }
+  #booth-standings {
+    margin-top: 4cqw;
+  }
+}
+@media (max-width: 620px) and (max-height: 740px) {
+  body[data-booth][data-screen='home'] .intro p {
+    display: none;
+  }
+  #booth-top {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #booth-top li {
+    font-size: 12px;
+    gap: 1cqw;
+    padding: 0.9cqw 1cqw;
+  }
+  #booth-top li:first-child {
+    grid-column: span 2;
+  }
+  #booth-top li:nth-child(odd):not(:first-child) {
+    border-left: 1px solid var(--divider, #e4dff4);
+  }
+}
+@media (max-width: 620px) and (max-height: 610px) {
+  body[data-booth][data-screen='home'] main {
+    gap: 11px;
+    padding-block: 19px 8px;
+  }
+}

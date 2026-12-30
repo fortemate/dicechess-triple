@@ -41,6 +41,15 @@
         <button id="leave" class="tool" hidden>
           <span data-icon="close"></span><span id="leave-label">Exit run</span>
         </button>
+        <button
+          id="booth"
+          class="tool"
+          aria-pressed="false"
+          aria-label="Booth mode"
+          title="Booth mode"
+        >
+          <span data-icon="monitor"></span><span id="booth-label">Booth mode</span>
+        </button>
         <button id="help" class="tool"><span data-icon="help"></span>How to play</button>
         <button id="audio" class="tool circle" aria-label="Mute sound"></button>
       </nav>
@@ -84,6 +93,13 @@
             <p>10 rounds. 10 seconds per round.</p>
           </div>
           <button class="primary" id="start"><span data-icon="play"></span>Play</button>
+          <section id="booth-standings" hidden aria-labelledby="booth-title">
+            <h2 id="booth-title">
+              <span data-icon="trophy"></span>Today’s top 5 <small>On this station</small>
+            </h2>
+            <ol id="booth-top"></ol>
+            <p id="booth-empty">Set the first score of the day!</p>
+          </section>
           <div class="modes">
             <button class="tool" id="practice"><span data-icon="practice"></span>Practice</button>
             <button class="tool" id="scores"><span data-icon="trophy"></span>Leaderboard</button>
@@ -110,7 +126,7 @@
           </div>
           <div class="bar"><div id="remaining"></div></div>
           <div id="tray"></div>
-          <p id="hint" role="status"></p>
+          <output id="hint"></output>
         </section>
 
         <section id="finish" hidden>
@@ -121,6 +137,9 @@
             </div>
           </div>
           <div id="stats"></div>
+          <div id="booth-result" hidden>
+            <bdi></bdi><strong></strong><span>Next in <b id="booth-seconds">10</b>s</span>
+          </div>
           <div id="ranking" hidden>
             <output id="verification"></output>
             <button id="post" class="tool" hidden></button>
@@ -129,7 +148,7 @@
             <div class="row cap">
               <span>Round</span><span>Time</span><span>Points</span><span></span>
             </div>
-            <div id="splits" role="group" aria-label="Choose a round to review"></div>
+            <fieldset id="splits" aria-label="Choose a round to review"></fieldset>
           </div>
           <div id="actions">
             <button class="primary" id="again">
@@ -141,12 +160,12 @@
       </div>
       <section id="stage" aria-label="Three-move example">
         <div class="frame">
-          <div id="board" aria-label="Chessboard" role="group"></div>
+          <fieldset id="board" aria-label="Chessboard"></fieldset>
           <svg id="trail" viewBox="0 0 800 800" aria-hidden="true"></svg>
           <div id="flash" hidden></div>
         </div>
         <div id="example">
-          <div id="dice" role="group" aria-label="Dice"></div>
+          <fieldset id="dice" aria-label="Dice"></fieldset>
           <div class="lesson">
             <div id="example-label"></div>
             <div id="path"></div>
@@ -157,6 +176,42 @@
         <div id="pace-summary" hidden></div>
       </section>
     </main>
+    <dialog id="booth-settings" aria-labelledby="booth-heading">
+      <form method="dialog">
+        <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
+      </form>
+      <h2 id="booth-heading">Booth mode</h2>
+      <p>
+        Take turns on this device. Every visitor gets ten fresh puzzles and ten seconds per puzzle.
+      </p>
+      <p>
+        Today’s top five and puzzle records stay on this station. No Wi-Fi needed. Personal and
+        global scores stay separate.
+      </p>
+      <button id="booth-enable" class="primary">
+        <span data-icon="monitor"></span>Play on one screen
+      </button>
+      <button id="booth-disable" class="tool" hidden>Exit booth mode</button>
+    </dialog>
+    <dialog id="booth-entry" aria-labelledby="booth-welcome">
+      <form method="dialog">
+        <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
+      </form>
+      <h2 id="booth-welcome">Your turn!</h2>
+      <form id="booth-form" autocomplete="off">
+        <label for="booth-name">Nickname <span>(optional)</span></label>
+        <input
+          id="booth-name"
+          maxlength="16"
+          spellcheck="false"
+          autocapitalize="off"
+          aria-describedby="booth-note booth-error"
+        />
+        <small id="booth-note">Visible at this booth today. Leave blank for a guest name.</small>
+        <output id="booth-error" for="booth-name"></output>
+        <button id="booth-go" class="primary"><span data-icon="play"></span>Start run</button>
+      </form>
+    </dialog>
     <dialog id="guide" aria-labelledby="guide-title">
       <form method="dialog">
         <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
@@ -178,6 +233,10 @@
       <p>
         Ten rounds get progressively harder. Each puzzle comes from a different real game where a
         player missed the win.
+      </p>
+      <p id="booth-guide" hidden>
+        Each visitor gets a fresh set. Your best score for this nickname and your fastest captures
+        stay on this station today. The next visitor can start 10 seconds after the results appear.
       </p>
       <p id="online-guide">
         <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server. The
@@ -205,11 +264,11 @@
       <p id="practice-info"></p>
       <div class="choose">
         <span id="retry-label">Time per round</span>
-        <div id="retry-paces" role="group" aria-labelledby="retry-label">
+        <fieldset id="retry-paces" aria-labelledby="retry-label">
           <button data-pace="5">5s</button>
           <button data-pace="10">10s</button>
           <button data-pace="15">15s</button>
-        </div>
+        </fieldset>
       </div>
       <button class="primary" id="retry-start"><span data-icon="play"></span>Start practice</button>
     </dialog>

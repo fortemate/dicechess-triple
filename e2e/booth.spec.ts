@@ -1,0 +1,136 @@
+import { expect, test, type Page } from '@playwright/test'
+import { opening, playLine, ready } from './play.ts'
+import { position } from '../src/rules.ts'
+import { solution } from '../src/review.ts'
+
+async function station(page: Page) {
+  await page.locator('#booth').click()
+  await page.locator('#booth-enable').click()
+  await expect(page.locator('#booth')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#practice')).toBeHidden()
+  await expect(page.locator('#scores')).toBeHidden()
+}
+async function guest(page: Page, name = '') {
+  await page.locator('#start').click()
+  await expect(page.locator('#booth-name')).toHaveValue('')
+  if (name) await page.locator('#booth-name').fill(name)
+  await page.locator('#booth-go').click()
+  await ready(page, 1)
+}
+test('visitors on one station get fresh sets and a daily board without a global profile', async ({
+  page,
+}) => {
+  const calls: string[] = []
+  page.on('request', (req) => {
+    if (req.url().includes('/api/')) calls.push(req.url())
+  })
+  await page.clock.install()
+  await page.goto('/')
+  if (test.info().project.name === 'desktop') await page.context().setOffline(true)
+  else await page.route('**/api/**', (route) => route.abort())
+  await station(page)
+  await page.locator('#start').click()
+  await page.locator('#booth-name').fill('!oops')
+  await page.locator('#booth-go').click()
+  await expect(page.locator('#booth-error')).not.toBeEmpty()
+  await page.locator('#booth-name').fill('White Knight')
+  await page.locator('#booth-go').click()
+  const seen = new Set<string>()
+  for (let i = 1; i <= 10; i++) {
+    await ready(page, i)
+    const board = await opening(page)
+    seen.add(board)
+    await page.clock.fastForward(500)
+    await playLine(page, solution(position(board)))
+    await expect(page.locator('#flash')).toHaveClass('win')
+    await page.clock.fastForward(1250)
+  }
+  await expect(page.locator('#booth-result')).toContainText('White Knight')
+  await expect(page.locator('#booth-result')).toContainText('#1 today')
+  await expect(page.locator('#splits .crown')).toHaveCount(10)
+  await expect(page.locator('#ranking')).toBeHidden()
+  await expect(page.locator('#repeat')).toBeHidden()
+  await expect(page.locator('#download')).toBeHidden()
+  const points = await page.locator('#points').innerText()
+  await page.clock.fastForward(6500)
+  await page.locator('#splits button').first().click()
+  await page.clock.fastForward(5000)
+  await expect(page.locator('#finish')).toBeVisible()
+  await page.clock.fastForward(5500)
+  await expect(page.locator('#booth-top li')).toContainText(['White Knight'])
+  await expect(page.locator('#booth-top li')).toContainText([points])
+  await guest(page)
+  for (let i = 1; i <= 10; i++) {
+    await ready(page, i)
+    const board = await opening(page)
+    seen.add(board)
+    await page.clock.fastForward(10100)
+    await expect(page.locator('#flash')).toHaveClass('loss')
+    await page.clock.fastForward(1250)
+  }
+  expect(seen.size).toBe(20)
+  await expect(page.locator('#booth-result bdi')).toHaveText('Guest 01')
+  await page.locator('#again').click()
+  await expect(page.locator('#booth-top li')).toHaveCount(1)
+  await page.locator('#booth').click()
+  await page.locator('#booth-disable').click()
+  await expect(page.locator('#practice')).toBeVisible()
+  await expect(page.locator('#scores')).toBeVisible()
+  await expect(page.locator('#booth-standings')).toBeHidden()
+  await expect(page.locator('#origin')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('fortemate.triple.player'))).toBeNull()
+  expect(calls).toEqual([])
+})
+
+test('an unattended guest, guide, setup or quit dialog cannot strand the booth', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await page.goto('/')
+  await station(page)
+  for (const [button, id, seconds] of [
+    ['#start', '#booth-entry', 30],
+    ['#help', '#guide', 60],
+    ['#booth', '#booth-settings', 30],
+  ] as const) {
+    await page.locator(button).click()
+    const modal = page.locator(id)
+    await page.clock.fastForward((seconds - 2) * 1000)
+    await expect(modal).toBeVisible()
+    await page.keyboard.press('Tab')
+    await page.clock.fastForward(3000)
+    await expect(modal).toBeVisible()
+    await page.clock.fastForward(seconds * 1000)
+    await expect(modal).toBeHidden()
+  }
+  await guest(page)
+  await page.locator('#leave').click()
+  await page.clock.fastForward(10500)
+  await expect(page.locator('#home')).toBeVisible()
+  await expect(page.locator('#booth-top li')).toHaveCount(0)
+})
+
+test('a late ranked response cannot reserve a booth set', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.fetch = () =>
+      new Promise((resolve) => {
+        window.addEventListener(
+          'late-response',
+          () => resolve(Response.json({}, { status: 409 })),
+          { once: true },
+        )
+        document.body.dataset.pending = 'true'
+      })
+  })
+  await page.goto('/')
+  await page.locator('#start').click()
+  await expect(page.locator('body')).toHaveAttribute('data-pending', 'true')
+  await page.locator('#leave').click()
+  await page.locator('#quit [value=end]').click()
+  await station(page)
+  await page.evaluate(() => window.dispatchEvent(new Event('late-response')))
+  const count = await page.evaluate(
+    () => JSON.parse(localStorage.getItem('fortemate.triple.booth.1')!).used.length,
+  )
+  expect(count).toBe(0)
+})

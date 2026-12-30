@@ -1,35 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { solution } from '../src/review.ts'
-import { position, squares } from '../src/rules.ts'
+import { position } from '../src/rules.ts'
 
-// Reconstruct the puzzle from the visible pieces and dice, without reading the deck.
-async function opening(page: Page) {
-  const tiles = await page
-    .locator('#board [data-square]')
-    .evaluateAll((nodes) =>
-      Object.fromEntries(
-        nodes.map((el) => [el.getAttribute('data-square'), el.getAttribute('data-piece')]),
-      ),
-    )
-  const roll = await page
-    .locator('#dice [data-face]')
-    .evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-face')).join(''))
-  const board = squares.map((sq) => tiles[sq]).join('')
-  expect(board).toHaveLength(64)
-  expect(roll).toHaveLength(3)
-  const ranks = board
-    .match(/.{8}/g)!
-    .map((rank) => rank.replace(/ +/g, (gap) => String(gap.length)))
-  return ranks.join('/') + ' w - - 0 1 ' + roll
-}
-
-async function ready(page: Page, round: number) {
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'play')
-  await expect(page.locator('#number')).toHaveText(new RegExp('^0?' + round + '$'))
-  await expect(page.locator('#flash')).toBeHidden()
-  await expect(page.locator('#board:not([inert])')).toBeVisible()
-}
-
+import { opening, ready, playLine } from './play.ts'
 function apiRequests(page: Page) {
   const calls: string[] = []
   page.on('request', (request) => {
@@ -45,13 +18,6 @@ async function startPractice(page: Page, seconds: number, button = '#practice') 
   await pace.click()
   await expect(pace).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#retry-start').click()
-}
-
-async function playLine(page: Page, line: string[]) {
-  for (const move of line) {
-    await page.locator(`#board [data-square="${move.slice(0, 2)}"]`).click()
-    await page.locator(`#board [data-square="${move.slice(2)}"]`).click()
-  }
 }
 
 async function timeoutRounds(page: Page, first: number, seconds: number) {
