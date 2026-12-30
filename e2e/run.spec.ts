@@ -30,6 +30,53 @@ async function ready(page: Page, round: number) {
   await expect(page.locator('#board:not([inert])')).toBeVisible()
 }
 
+function apiRequests(page: Page) {
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.includes('/api/')) calls.push(request.url())
+  })
+  return calls
+}
+
+async function startPractice(page: Page, seconds: number, button = '#practice') {
+  await page.locator(button).click()
+  await expect(page.locator('#retry')).toBeVisible()
+  const pace = page.locator(`#retry-paces [data-pace="${seconds}"]`)
+  await pace.click()
+  await expect(pace).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#retry-start').click()
+}
+
+async function playLine(page: Page, line: string[]) {
+  for (const move of line) {
+    await page.locator(`#board [data-square="${move.slice(0, 2)}"]`).click()
+    await page.locator(`#board [data-square="${move.slice(2)}"]`).click()
+  }
+}
+
+async function timeoutRounds(page: Page, first: number, seconds: number) {
+  for (let i = first; i <= 10; i++) {
+    await ready(page, i)
+    await page.clock.fastForward(seconds * 1000 + 100)
+    await expect(page.locator('#flash')).toContainText('Time’s up')
+    await page.clock.fastForward(1300)
+  }
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'finish')
+}
+
+async function finishPractice(page: Page, seconds: number) {
+  await ready(page, 1)
+  await playLine(page, solution(position(await opening(page))))
+  await expect(page.locator('#flash')).toHaveClass('win')
+  await page.clock.fastForward(1300)
+  await timeoutRounds(page, 2, seconds)
+  await expect(page.locator('#summary')).toHaveText('Practice')
+  await expect(page.locator('#stats')).toContainText(`1/10 kings · ${seconds}s per round`)
+  await expect(page.locator('#points')).not.toHaveText('0')
+  await page.locator('#leave').click()
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
+}
+
 test.beforeEach(async ({ page }) => {
   await page.clock.install()
   await page.goto('/')
@@ -66,11 +113,14 @@ test('win all ten rounds and retry the same set', async ({ page, hasTouch }) => 
   await expect(page.locator('#splits button[data-outcome="capture"]')).toHaveCount(10)
   const points = Number((await page.locator('#points').innerText()).replaceAll(',', ''))
   expect(points).toBeGreaterThan(0)
-  expect(points).toBeLessThanOrEqual(150_000)
+  expect(points).toBeLessThanOrEqual(100_000)
+  await expect(page.locator('#stats')).toContainText('10s per round')
   await press('#repeat')
+  await press('#retry-paces [data-pace="15"]')
   await press('#retry-start')
   await ready(page, 1)
   expect(await opening(page)).toBe([...seen][0])
+  await expect(page.locator('#whole')).toHaveText('14')
   await expect(page.locator('#score')).toHaveText('0')
   await press('#leave')
   await expect(page.locator('#quit')).toBeVisible()
@@ -78,23 +128,41 @@ test('win all ten rounds and retry the same set', async ({ page, hasTouch }) => 
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
 })
 
-test('each five-second deadline advances one round and awards zero', async ({ page }) => {
-  const pace = page.locator('#paces [data-pace="5"]')
-  await pace.click()
-  await expect(pace).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('#start').click()
-  for (let i = 1; i <= 10; i++) {
-    await ready(page, i)
-    await page.clock.fastForward(5_100)
-    if (i < 10) {
-      await expect(page.locator('#flash')).toBeVisible()
-      await page.clock.fastForward(1250)
-    }
-  }
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'finish')
+test('five-second deadlines award zero and New run stays in practice', async ({ page }) => {
+  const calls = apiRequests(page)
+  await startPractice(page, 5)
+  await timeoutRounds(page, 1, 5)
   await expect(page.locator('#splits button[data-outcome="timeout"]')).toHaveCount(10)
   await expect(page.locator('#points')).toHaveText('0')
+
+  await page.locator('#again').click()
+  await finishPractice(page, 5)
+  await expect(page.locator('#best')).toBeHidden()
+  expect(calls).toEqual([])
 })
+
+for (const seconds of [5, 10, 15]) {
+  test(`fresh ${seconds}s practice stays local and leaves the 10s record alone`, async ({
+    page,
+  }) => {
+    // Existing players can have saved records for the other clocks.
+    await page.evaluate(() => {
+      localStorage.setItem('fortemate.triple.best.10', '123')
+      localStorage.setItem('fortemate.triple.best.15', '456')
+    })
+    await page.reload()
+    await expect(page.locator('#best')).toHaveText('123 pts')
+    const calls = apiRequests(page)
+    await startPractice(page, seconds)
+    await finishPractice(page, seconds)
+    await expect(page.locator('#best')).toHaveText('123 pts')
+    const saved = await page.evaluate(() =>
+      [5, 10, 15].map((s) => localStorage.getItem('fortemate.triple.best.' + s)),
+    )
+    expect(saved).toEqual([null, '123', '456'])
+    expect(calls).toEqual([])
+  })
+}
 
 test('all 64 squares fit inside the frame, including mobile WebKit', async ({ page }) => {
   const verify = async () => {
@@ -148,32 +216,26 @@ test('drag, keyboard, die shortcut and late third move', async ({ page, hasTouch
   if (hasTouch) await shortcut.tap()
   else await shortcut.click()
   await expect(page.locator('.chosen')).toHaveCount(1)
-  await page.clock.fastForward(15100)
+  await page.clock.fastForward(10100)
   await expect(page.locator('#flash')).toContainText('Time’s up')
   await expect(page.locator('#score')).toHaveText('0')
   await expect(tile(c.slice(2))).toHaveAttribute('data-piece', 'k')
 })
 
-test('changing pace keeps personal records separate, including practice', async ({ page }) => {
-  const press = async (sq: string) => page.locator('[data-square=' + sq + ']').click()
+test('a faster practice retry keeps the original 10s personal best', async ({ page }) => {
   await page.locator('#start').click()
   await ready(page, 1)
   const first = await opening(page)
   const line = solution(position(first))
-  for (const move of line) {
-    await press(move.slice(0, 2))
-    await press(move.slice(2))
-  }
+  await page.clock.fastForward(3000)
+  await playLine(page, line)
   await expect(page.locator('#flash')).toHaveClass('win')
   const score = await page.locator('#score').innerText()
   await page.clock.fastForward(1300)
-  for (let i = 2; i <= 10; i++) {
-    await ready(page, i)
-    await page.clock.fastForward(15100)
-    await expect(page.locator('#flash')).toBeVisible()
-    await page.clock.fastForward(1300)
-  }
+  await timeoutRounds(page, 2, 10)
   await expect(page.locator('#points')).toHaveText(score)
+  await expect(page.locator('#verification')).toContainText('Local result')
+  await expect(page.locator('#post')).toBeHidden()
   await expect(page.locator('#splits button[aria-pressed=true]')).toHaveAttribute(
     'data-outcome',
     'timeout',
@@ -183,28 +245,20 @@ test('changing pace keeps personal records separate, including practice', async 
   await expect(page.locator('#path')).toHaveText(
     line.map((m) => m.slice(0, 2) + '–' + m.slice(2)).join(''),
   )
-  await page.locator('#repeat').click()
-  await page.locator('#retry-paces [data-pace="10"]').click()
-  await page.locator('#retry-start').click()
+  const calls = apiRequests(page)
+  await startPractice(page, 10, '#repeat')
   await ready(page, 1)
   expect(await opening(page)).toBe(first)
   await expect(page.locator('#whole')).toHaveText('09')
-  for (const move of line) {
-    await press(move.slice(0, 2))
-    await press(move.slice(2))
-  }
+  await playLine(page, line)
   await page.clock.fastForward(1300)
-  for (let i = 2; i <= 10; i++) {
-    await ready(page, i)
-    await page.clock.fastForward(10100)
-    await expect(page.locator('#flash')).toBeVisible()
-    await page.clock.fastForward(1300)
-  }
+  await timeoutRounds(page, 2, 10)
   await expect(page.locator('#summary')).toHaveText('Practice')
+  const retry = await page.locator('#points').innerText()
+  expect(Number(retry.replaceAll(',', ''))).toBeGreaterThan(Number(score.replaceAll(',', '')))
   await page.locator('#leave').click()
   await expect(page.locator('#best')).toHaveText(score + ' pts')
-  await page.locator('#paces [data-pace="10"]').click()
-  await expect(page.locator('#best')).not.toBeVisible()
+  expect(calls).toEqual([])
 })
 
 test('standalone HTML works without a network and exports a timed report', async ({
@@ -213,8 +267,10 @@ test('standalone HTML works without a network and exports a timed report', async
 }) => {
   const { pathToFileURL } = await import('node:url')
   const { readFileSync } = await import('node:fs')
+  const calls = apiRequests(page)
   await context.setOffline(true)
   await page.goto(pathToFileURL('dist/Triple-Rush.html').href)
+  await expect(page.locator('#scores')).toBeHidden()
   await page.locator('#help').click()
   await page.getByText('Licenses and credits').click()
   await expect(page.locator('#licenses')).toBeVisible()
@@ -234,12 +290,9 @@ test('standalone HTML works without a network and exports a timed report', async
             .map((c) => [a, b, c]),
         ),
       )[0]
-      for (const m of wrong) {
-        await page.locator('[data-square=' + m.slice(0, 2) + ']').click()
-        await page.locator('[data-square=' + m.slice(2) + ']').click()
-      }
+      await playLine(page, wrong)
       await expect(page.locator('#flash')).toContainText('Missed')
-    } else await page.clock.fastForward(15200)
+    } else await page.clock.fastForward(10200)
     await expect(page.locator('#flash')).toBeVisible()
     await page.clock.fastForward(1300)
   }
@@ -252,5 +305,10 @@ test('standalone HTML works without a network and exports a timed report', async
     .split('\r\n')
   expect(csv).toHaveLength(11)
   expect(csv[1]).toMatch(/,3,miss,\d+,0$/)
-  expect(csv[10]).toMatch(/,0,timeout,15000,0$/)
+  expect(csv[10]).toMatch(/^fresh,10000,10,.*,0,timeout,10000,0$/)
+  await page.locator('#leave').click()
+  await startPractice(page, 15)
+  await ready(page, 1)
+  await expect(page.locator('#whole')).toHaveText('14')
+  expect(calls).toEqual([])
 })

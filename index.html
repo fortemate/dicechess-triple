@@ -81,17 +81,13 @@
           </h1>
           <div class="intro">
             <strong>Take the king in three moves.</strong>
-            <p>10 rounds. Every millisecond left is a point.</p>
-          </div>
-          <div class="choose">
-            <span id="duration-label">Time per round</span>
-            <div id="paces" role="group" aria-labelledby="duration-label">
-              <button data-pace="5" aria-pressed="false">5s</button>
-              <button data-pace="10" aria-pressed="false">10s</button>
-              <button data-pace="15" aria-pressed="true">15s</button>
-            </div>
+            <p>10 rounds. 10 seconds per round.</p>
           </div>
           <button class="primary" id="start"><span data-icon="play"></span>Play</button>
+          <div class="modes">
+            <button class="tool" id="practice"><span data-icon="practice"></span>Practice</button>
+            <button class="tool" id="scores"><span data-icon="trophy"></span>Leaderboard</button>
+          </div>
           <div class="pb" id="origin">4,000 missed wins from 4,000 real games</div>
           <div class="pb" hidden>
             <span data-icon="trophy"></span>Personal best <strong id="best"></strong>
@@ -107,7 +103,7 @@
           </div>
           <div id="progress" aria-hidden="true"></div>
           <div id="clock" role="timer" aria-label="Seconds remaining">
-            <span id="whole"><i>1</i><i>5</i></span
+            <span id="whole"><i>1</i><i>0</i></span
             ><span id="fraction">.<i>0</i><i>0</i><i>0</i></span
             ><small>s</small>
           </div>
@@ -124,6 +120,10 @@
             </div>
           </div>
           <div id="stats"></div>
+          <div id="ranking" hidden>
+            <span id="verification" role="status"></span>
+            <button id="post" class="tool" hidden></button>
+          </div>
           <div class="sheet">
             <div class="row cap">
               <span>Round</span><span>Time</span><span>Points</span><span></span>
@@ -131,7 +131,9 @@
             <div id="splits" role="group" aria-label="Choose a round to review"></div>
           </div>
           <div id="actions">
-            <button class="primary" id="again"><span data-icon="play"></span>New run</button>
+            <button class="primary" id="again">
+              <span data-icon="play"></span><span id="again-label">New run</span>
+            </button>
             <button id="repeat" class="tool"><span data-icon="retry"></span>Retry set</button>
           </div>
         </section>
@@ -167,12 +169,18 @@
         Sometimes you need to move one piece out of another’s way.
       </p>
       <p>
-        <b>Beat the clock.</b> Take 4.250 seconds in a 15-second round and you earn 10,750 points. A
-        miss or timeout earns zero. Each new board gets a fresh clock.
+        <b>Beat the clock.</b> Each millisecond left earns one point. Take 4.250 seconds in a
+        10-second round and you earn 5,750 points. A miss or timeout earns zero. Each new board gets
+        a fresh clock.
       </p>
       <p>
         Ten rounds get progressively harder. Each puzzle comes from a different real game where a
         player missed the win.
+      </p>
+      <p id="online-guide">
+        <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server.
+        Only you can choose to post your score. Offline runs count toward your local best.
+        <b>Practice</b> and retries stay on your device and never affect records.
       </p>
       <small
         >Arrow keys move the cursor. Enter selects. Esc clears the selection. You can also drag a
@@ -190,7 +198,7 @@
         <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
       </form>
       <h2 id="retry-title">Retry this set</h2>
-      <p>Same ten puzzles, same order. Practice runs don’t change your personal best.</p>
+      <p id="practice-info"></p>
       <div class="choose">
         <span id="retry-label">Time per round</span>
         <div id="retry-paces" role="group" aria-labelledby="retry-label">

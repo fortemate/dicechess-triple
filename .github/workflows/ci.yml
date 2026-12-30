@@ -26,17 +26,23 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - name: Check formatting, validate the catalog and build both editions
-        run: npm run check
+      - name: Check both editions and the prebuilt Worker with local D1
+        env:
+          RUSH_DATABASE_ID: ${{ vars.RUSH_DATABASE_ID }}
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            test -n "$RUSH_DATABASE_ID" || { echo "::error::Set RUSH_DATABASE_ID before deployment"; exit 1; }
+          fi
+          npm run check
       - run: npx --no-install playwright install --with-deps --only-shell chromium webkit
       - run: npm run test:e2e
-      - run: npx --no-install cf deploy dist --dry-run
       - name: Save the tested build
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: triple-rush
-          path: dist
+          path: .cloudflare/output/v1/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
 
@@ -61,19 +67,19 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: triple-rush
-          path: dist
+          path: .cloudflare/output/v1/
       - name: Check that main still points to this build
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-      - name: Publish Triple Rush to Cloudflare Workers Static Assets
+      - name: Publish the tested Worker and Triple Rush assets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --no-install cf deploy dist
+        run: npx --no-install cf deploy --prebuilt
       - name: Verify the deployed page and its application assets
         run: |
-          cd dist
+          cd .cloudflare/output/v1/workers/default/assets
           for file in index.html assets/*.js assets/*.css; do
             url="https://rush.fortemate.com/${file#index.html}?revision=$GITHUB_SHA"
             for attempt in {1..24}; do
@@ -89,3 +95,6 @@ jobs:
               sleep 5
             done
           done
+      - name: Verify the deployed API can read both D1 tables
+        run: |
+          curl -fsS --retry 5 --retry-all-errors --max-time 10 "https://rush.fortemate.com/api/health?revision=$GITHUB_SHA" | jq -e '.ok == true'

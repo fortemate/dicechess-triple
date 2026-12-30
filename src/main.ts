@@ -1,4 +1,7 @@
 import './style.css'
+import { feedbackMs, rankedLimit, readyMs } from './draw.ts'
+import { deal, standalone, verify } from './online.ts'
+import { openLeaderboard } from './leaderboard.ts'
 import { icon, spark } from './art.ts'
 import catalog from './catalog.json'
 import { cells, squares } from './rules.ts'
@@ -33,6 +36,8 @@ const pref = (key: string, value?: string) => {
 let pace: Limit = limits.find((n) => n === Number(pref('pace'))) ?? 15
 let sound = pref('sound') !== 'off'
 let practice = false
+let runId: string | undefined
+let generation = 0
 let run: Run | undefined
 let selected = ''
 let cursor = 0
@@ -69,28 +74,25 @@ quit.onclose = () => {
   if (quit.returnValue === 'end' && screen === 'play') home()
   quit.returnValue = ''
 }
-function selectLimit(group: string, value: Limit) {
-  for (const node of $(group).querySelectorAll<HTMLButtonElement>('button'))
+$('scores').hidden = standalone
+$('online-guide').hidden = standalone
+$('scores').onclick = () => openLeaderboard()
+let replayPace: Limit = pace
+function selectLimit(value: Limit) {
+  replayPace = value
+  for (const node of $('retry-paces').querySelectorAll<HTMLButtonElement>('button'))
     node.setAttribute('aria-pressed', String(Number(node.dataset.pace) === value))
 }
-function configure(value: Limit) {
-  pace = value
-  pref('pace', String(pace))
-  selectLimit('paces', pace)
-  const record = best(pace)
+function showBest() {
+  const record = best(rankedLimit)
   $('best').textContent = number(record) + ' pts'
   $('best').parentElement!.hidden = record === 0
   $('origin').hidden = record !== 0
 }
-let replayPace: Limit = pace
 for (const button of document.querySelectorAll<HTMLButtonElement>('[data-pace]')) {
   button.onclick = () => {
     const choice = Number(button.dataset.pace) as Limit
-    if (screen === 'home') configure(choice)
-    else {
-      replayPace = choice
-      selectLimit('retry-paces', choice)
-    }
+    selectLimit(choice)
     chime(sound, 380 + choice * 17)
   }
 }
@@ -173,7 +175,7 @@ $('toggle').onclick = () => {
 function home() {
   switchScreen('home')
   run = undefined
-  configure(pace)
+  showBest()
   lesson = replay(sample)
   index = 0
   playing = !reduced.matches
@@ -244,12 +246,12 @@ const cleanDrag = bindBoard(
 )
 
 const digits = [...$('clock').querySelectorAll('i')]
-function clock(left: number) {
+function clock(left: number, limit = run!.limit) {
   const text = String(left).padStart(5, '0')
   digits.forEach((d, i) => {
     if (d.textContent !== text[i]) d.textContent = text[i]
   })
-  $('remaining').style.transform = 'scaleX(' + left / (run!.limit * 1000) + ')'
+  $('remaining').style.transform = 'scaleX(' + left / (limit * 1000) + ')'
   $('play').classList.toggle('urgent', left <= 2500)
 }
 function tick() {
@@ -315,36 +317,87 @@ function endRound(uci?: string) {
     win ? pts : label,
     win ? 'Captured in ' + seconds(split.elapsed) : '0 points',
   )
-  delay = window.setTimeout(nextRound, 1150)
+  delay = window.setTimeout(nextRound, feedbackMs)
 }
-function start(retryDeck?: readonly string[]) {
+async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
+  const current = ++generation
   switchScreen('play')
-  practice = !!retryDeck
-  const deck = retryDeck ?? draw(catalog, recent)
-  if (!practice) recent = [...recent, ...deck].slice(-150)
-  run = new Run(deck, practice ? replayPace : pace)
-  progress()
-  clock(run.limit * 1000)
-  $('hint').textContent = practice ? 'Same ten positions' : 'Get ready to play White.'
+  practice = practiceLimit !== undefined
+  run = undefined
+  runId = undefined
   $('play').classList.toggle('practice', practice)
-  $('trail').innerHTML = ''
-  // Keep the new opening and dice behind an opaque curtain until the first frame.
   $('board').inert = true
+  $('trail').innerHTML = ''
   $('dice').innerHTML = ''
-  banner('ready', 'Get ready', run.limit + ' seconds per round')
+  $('hint').textContent = 'Get ready to play White.'
+  $('number').textContent = '01'
+  $('score').textContent = '0'
+  $('progress').replaceChildren()
+  const limit = practiceLimit ?? rankedLimit
+  clock(limit * 1000, limit)
+  banner('ready', 'Get ready', limit + ' seconds per round')
   chime(sound, 440, 550)
-  delay = window.setTimeout(nextRound, 950)
+  const session = practice ? undefined : await deal(catalog)
+  if (screen !== 'play' || generation !== current) return
+  runId = session?.runId
+  const deck = retryDeck ?? session?.deck ?? draw(catalog, recent)
+  if (!retryDeck) recent = [...recent, ...deck].slice(-150)
+  run = new Run(deck, limit)
+  progress()
+  if (retryDeck) $('hint').textContent = 'Same ten positions'
+  else if (!practice && !runId) $('hint').textContent = 'Local run · Play White.'
+  delay = window.setTimeout(nextRound, readyMs)
 }
 $('start').onclick = () => start()
-$('again').onclick = () => start()
-$('repeat').onclick = () => {
-  replayPace = run!.limit
-  selectLimit('retry-paces', replayPace)
+$('again').onclick = () => start(practice ? run!.limit : undefined)
+function choosePractice(repeating: boolean) {
+  $('retry-title').textContent = repeating ? 'Retry this set' : 'Practice'
+  $('practice-info').textContent =
+    (repeating ? 'Same ten puzzles, same order.' : 'Ten fresh puzzles at your pace.') +
+    ' Practice stays on this device and doesn’t change your records.'
+  selectLimit(repeating ? run!.limit : pace)
   retry.showModal()
 }
+$('practice').onclick = () => choosePractice(false)
+$('repeat').onclick = () => choosePractice(true)
 $('retry-start').onclick = () => {
   retry.close()
-  start(run!.deck)
+  pace = replayPace
+  pref('pace', String(pace))
+  void start(pace, run?.deck)
+}
+
+async function ranking(game: Run, id?: string) {
+  const section = $('ranking')
+  const status = $('verification')
+  const post = $('post')
+  post.hidden = true
+  post.onclick = null
+  section.hidden = practice || standalone
+  if (section.hidden) return
+  status.textContent = 'Local result · Not ranked'
+  if (!id) return
+  function showScores() {
+    if (run !== game) return
+    status.textContent = 'Run verified'
+    post.textContent = 'Leaderboard'
+    post.onclick = () => openLeaderboard()
+  }
+  if (!game.score) {
+    status.textContent = 'Earn points to enter the leaderboard.'
+    return
+  }
+  status.textContent = 'Checking your run…'
+  const valid = await verify(id, game)
+  if (run !== game) return
+  if (!valid) {
+    status.textContent = 'Local result · Couldn’t verify this run'
+    return
+  }
+  status.textContent = 'Verified · Private'
+  post.hidden = false
+  post.textContent = 'Post score'
+  post.onclick = () => openLeaderboard(id, showScores)
 }
 
 function inspect(i: number) {
@@ -372,6 +425,8 @@ function finish() {
   if (!run) return
   if (quit.open) quit.close('stay')
   switchScreen('finish')
+  $('again-label').textContent = practice ? 'New practice' : 'New run'
+  void ranking(run, runId)
   const { limit, score, splits } = run
   const record = !practice && saveBest(limit, score)
   const { solved, fastest, totalTime, thresholds } = stats(splits, limit)

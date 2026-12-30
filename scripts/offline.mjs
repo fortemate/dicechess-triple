@@ -8,6 +8,7 @@ function data(path, type) {
 }
 const notices = read('notices.txt').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
 const html = read('index.html')
+  .replace('<body ', '<body data-standalone ')
   .replace(/<link rel="stylesheet"[^>]+href="([^"]+)"[^>]*>/, (_, path) => {
     const css = read(path).replace(
       /url\(["']?(?:\.\/)?([^"')]+\.woff2?)["']?\)/g,
