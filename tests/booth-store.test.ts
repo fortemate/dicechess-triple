@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import catalog from '../src/catalog.json' with { type: 'json' }
+import { rounds } from '../src/draw.ts'
 import { BoothStore } from '../src/booth-store.ts'
 import type { Split } from '../src/run.ts'
 
@@ -163,4 +165,21 @@ test('blocked storage, malformed state, invalid runs and damaged rotation do not
   assert.deepEqual(reloaded.top(before), [])
   assert.deepEqual(reloaded.bests(deck, before), Array(10).fill(null))
   assert.deepEqual(new BoothStore(pool, { getItem: () => '{', setItem: deny }).top(), [])
+})
+
+test('deals the whole shipped catalog once before repeating any opening or later puzzle', () => {
+  const station = new BoothStore(catalog)
+  const seen = new Set<string>()
+  const openings = new Set<string>()
+  const visits = catalog.length / rounds
+  let last: string[] = []
+  for (let i = 0; i < visits; i++) {
+    // Even a constant random source cannot cause an early repeat.
+    last = station.deal(() => 0.5)
+    openings.add(last[0])
+    for (const puzzle of last) seen.add(puzzle)
+  }
+  assert.equal(openings.size, visits)
+  assert.deepEqual(seen, new Set(catalog))
+  assert.ok(station.deal(() => 0.5).every((p) => !last.includes(p)))
 })
