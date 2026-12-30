@@ -122,7 +122,6 @@ nav {
 }
 .tool,
 .primary,
-#paces,
 #retry-paces,
 .sheet,
 dialog {
@@ -132,7 +131,6 @@ dialog {
 }
 .tool,
 .primary,
-#paces button,
 #retry-paces button,
 .die {
   transition:
@@ -154,7 +152,6 @@ dialog {
 }
 @media (hover: hover) {
   .tool:hover,
-  #paces button[aria-pressed='false']:hover,
   #retry-paces button[aria-pressed='false']:hover {
     background: var(--hover, #ffefb6);
   }
@@ -305,6 +302,7 @@ h1 .spark:last-of-type {
   font-weight: 600;
 }
 .choose,
+.modes,
 .primary {
   width: 92%;
   margin-inline: auto;
@@ -316,7 +314,6 @@ h1 .spark:last-of-type {
   font-size: max(15px, 4cqw);
   letter-spacing: -0.03em;
 }
-#paces,
 #retry-paces {
   display: flex;
   align-items: stretch;
@@ -352,6 +349,36 @@ h1 .spark:last-of-type {
 .primary [data-icon] {
   width: 0.97em;
   height: 0.97em;
+}
+.modes,
+#ranking {
+  display: flex;
+  align-items: center;
+  gap: 3cqw;
+}
+.modes {
+  margin-top: 5cqw;
+  justify-content: center;
+}
+.modes .tool {
+  flex: 1;
+  padding-inline: 5px;
+  font-size: clamp(13px, 4cqw, 18px);
+}
+.modes:has(#scores[hidden]) #practice {
+  flex: 0 1 58%;
+}
+#ranking {
+  justify-content: space-between;
+  margin: 0 0 3cqw;
+  color: var(--muted, #554e72);
+  font-size: max(13px, 3.65cqw);
+  font-weight: 750;
+}
+#post {
+  color: var(--text);
+  height: max(36px, 9cqw);
+  font-size: inherit;
 }
 .pb {
   justify-content: center;
@@ -1104,6 +1131,7 @@ body[data-screen='finish'] {
     font-size: 4.25cqw;
   }
   .choose,
+  .modes,
   .primary {
     width: 100%;
   }
@@ -1279,7 +1307,7 @@ body[data-screen='finish'] {
   .intro p {
     margin: 0;
   }
-  #paces {
+  #retry-paces {
     padding: 2px;
   }
   [data-pace] {
