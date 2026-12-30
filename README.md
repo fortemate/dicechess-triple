@@ -14,6 +14,10 @@ A capture earns one point per full millisecond of budget remaining after truncat
 
 The first run opens with three queens, bishops or rooks on the dice. All ten rounds sample successively harder bands. The draw favors unused roll combinations within a set. Online runs avoid the last 15 sets issued to this browser within the past hour. Local draws avoid the last 150 boards dealt in this tab. Later starts occasionally sample the full first band. See [the catalog notes](CATALOG.md) for the selection and ranking of 4,000 real missed wins.
 
+## Learn the first capture
+
+Watch the welcome screen or choose **How to play → Try three moves without a timer**. The first example shows how three matching dice let the same rook move three times. Select the indicated rook and destination, drag it or follow the guided keyboard focus with Enter. The example uses its own board and does not reserve puzzles, start the clock or change any records. Press Escape or Play to leave at any time. An idle example resets after 30 seconds.
+
 ## Booth mode
 
 Select **Booth mode → Play on one screen**. The welcome screen has one Play button and the station’s top five for today. This also works from the downloaded [standalone HTML](https://rush.fortemate.com/Triple-Rush.html) with the network disconnected. Use one player window per station.
