@@ -364,6 +364,14 @@ h1 .spark:last-of-type {
   flex: none;
   position: relative;
 }
+/* The same piece must keep its side on every square, die and drag preview.
+   Let the browser adapt the rest of the interface for dark mode. */
+.frame,
+#dice,
+.ghost {
+  color-scheme: only light;
+  color: var(--ink);
+}
 .frame {
   position: relative;
   aspect-ratio: 1;
