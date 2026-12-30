@@ -12,7 +12,7 @@ export default defineConfig({
       name: 'desktop',
       use: {
         browserName: 'chromium',
-        channel: 'chrome',
+        channel: process.env.CI ? undefined : 'chrome',
         viewport: { width: 1360, height: 852 },
       },
     },
@@ -27,7 +27,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: 'node_modules/.bin/vite preview --host 127.0.0.1 --port 5276 --strictPort',
+    command:
+      'node_modules/.bin/vite preview --host 127.0.0.1 --port 5276 --strictPort --bypass-lock',
     url: baseURL,
   },
 })

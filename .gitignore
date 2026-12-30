@@ -4,3 +4,7 @@ playwright-report/
 test-results/
 .DS_Store
 .tmp/
+.cloudflare/
+.env*
+.dev.vars*
+*.log

@@ -1,6 +1,8 @@
 # Dice Chess · Triple Rush
 
-A standalone, local time trial for experienced Dice Chess players. The original [Dice Chess Blitz](https://blitz.fortemate.com/) is a separate game. This prototype has no deployment workflow, server API, telemetry, service worker or online leaderboard.
+[Play Triple Rush](https://rush.fortemate.com/) in your browser. Ten rounds, ten chances to find a three-move capture that a player missed in a real game. Race the clock, then replay any solution. All play and scoring take place on your device.
+
+Triple Rush is independent of [Dice Chess Blitz](https://blitz.fortemate.com/). Each game has its own site, codebase and records.
 
 ## Play
 
@@ -24,6 +26,12 @@ The report includes the actual time of each attempt, the total time spent playin
 Use Node.js 26. Run `npm ci --ignore-scripts`, then `npm run check`. Open `dist/Triple-Rush.html` in a browser to play entirely offline. To serve the built game on this computer, run `npm run preview -- --host 127.0.0.1 --port 5275 --strictPort`. Run `npm run test:e2e` with Chrome and Playwright WebKit installed. The tests use a separate loopback port.
 
 The catalog and engine are included in the offline HTML. No access to private data is needed to play, build or test. Only selected clock, sound preference and local records are stored, under `fortemate.triple.*`.
+
+## Deployment
+
+[GitHub Actions](https://github.com/fortemate/dicechess-triple/actions/workflows/ci.yml) checks pull requests and pushes to `main`. It validates the puzzle catalog, builds the browser and offline editions, runs Playwright in Chromium and WebKit and checks the Cloudflare configuration.
+
+Only builds from `main` can deploy. The deployment job uses the tested artifact, verifies that the commit is still current, publishes to `rush.fortemate.com` and compares the live HTML, JavaScript and CSS with the build. Only the publish step receives `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. No database or backend is required.
 
 ## Credits
 

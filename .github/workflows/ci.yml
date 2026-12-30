@@ -1,0 +1,91 @@
+name: Check and deploy Triple Rush
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  CF_SEND_TELEMETRY: 'false'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Check formatting, validate the catalog and build both editions
+        run: npm run check
+      - run: npx --no-install playwright install --with-deps --only-shell chromium webkit
+      - run: npm run test:e2e
+      - run: npx --no-install cf deploy dist --dry-run
+      - name: Save the tested build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: triple-rush
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  cloudflare:
+    name: Deploy rush.fortemate.com
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: dicechess-triple-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: triple-rush
+          path: dist
+      - name: Check that main still points to this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - name: Publish Triple Rush to Cloudflare Workers Static Assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install cf deploy dist
+      - name: Verify the deployed page and its application assets
+        run: |
+          cd dist
+          for file in index.html assets/*.js assets/*.css; do
+            url="https://rush.fortemate.com/${file#index.html}?revision=$GITHUB_SHA"
+            for attempt in {1..24}; do
+              if curl -fsS --compressed --max-time 10 "$url" -o "$RUNNER_TEMP/live" &&
+                 cmp -s "$file" "$RUNNER_TEMP/live"; then
+                echo "Verified $file for $GITHUB_SHA"
+                break
+              fi
+              if [[ "$attempt" == 24 ]]; then
+                echo "::error::The deployed $file does not match the tested build"
+                exit 1
+              fi
+              sleep 5
+            done
+          done

@@ -5,3 +5,7 @@ test-results/
 src/catalog.json
 public/
 .tmp/
+.cloudflare/
+.env*
+.dev.vars*
+*.log
