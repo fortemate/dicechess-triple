@@ -4,7 +4,7 @@ import type { Standings } from './standings.ts'
 
 declare const REPLAY_VERSION: string
 export const standalone =
-  location.protocol === 'file:' || document.body.hasAttribute('data-standalone')
+  location.protocol === 'file:' || document.body.dataset.standalone !== undefined
 const key = 'fortemate.triple.player'
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 

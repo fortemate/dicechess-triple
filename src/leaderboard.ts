@@ -36,7 +36,7 @@ function row(body: HTMLTableSectionElement, player: Standing, me: Standing | nul
   return tr
 }
 
-function results(panel: HTMLElement, { top, me, total, gap }: Standings) {
+function rankSummary({ me, total, gap }: Standings) {
   const summary = document.createElement('div')
   summary.className = 'rank-summary'
   if (me) {
@@ -50,15 +50,21 @@ function results(panel: HTMLElement, { top, me, total, gap }: Standings) {
       summary.append(badge)
     }
     const target = document.createElement('span')
+    const unit = gap === 1 ? 'point' : 'points'
     target.textContent =
       gap === null
         ? 'You have the highest score!'
-        : `${number(gap)} more ${gap === 1 ? 'point' : 'points'} to pass the next score`
+        : `${number(gap)} more ${unit} to pass the next score`
     summary.append(target)
   } else {
     summary.textContent = number(total) + (total === 1 ? ' player' : ' players')
   }
-  panel.append(summary)
+  return summary
+}
+
+function results(panel: HTMLElement, standings: Standings) {
+  const { top, me } = standings
+  panel.append(rankSummary(standings))
   if (top.length) {
     const list = document.createElement('div')
     list.className = 'rank-list'
@@ -85,6 +91,25 @@ function results(panel: HTMLElement, { top, me, total, gap }: Standings) {
   panel.append(note)
 }
 
+const forms = {
+  post: {
+    title: 'Post score',
+    label: 'Post score',
+    message:
+      'Posting is optional. Only your nickname and best posted result are public. Manage your entry in this browser. Clearing site data removes your access.',
+  },
+  rename: {
+    title: 'Edit nickname',
+    label: 'Save changes',
+    message: 'Your new nickname will appear next to your best public score.',
+  },
+  withdraw: {
+    title: 'Leave leaderboard?',
+    label: 'Remove score',
+    message:
+      'Remove your public nickname and score? You won’t be able to post past runs again. Your personal best stays on this device.',
+  },
+}
 let knownName = ''
 
 export function openLeaderboard(runId?: string, onPosted?: () => void): void {
@@ -135,10 +160,11 @@ export function openLeaderboard(runId?: string, onPosted?: () => void): void {
     }
   }
 
-  function form(action: 'post' | 'rename' | 'withdraw', previous?: Standings) {
+  function form(action: keyof typeof forms, previous?: Standings) {
     const leaving = action === 'withdraw'
     const posting = action === 'post'
-    title.textContent = leaving ? 'Leave leaderboard?' : posting ? 'Post score' : 'Edit nickname'
+    const { title: heading, label, message } = forms[action]
+    title.textContent = heading
     panel.innerHTML = `
       <form>
         <p></p>
@@ -157,14 +183,9 @@ export function openLeaderboard(runId?: string, onPosted?: () => void): void {
     const field = editor.querySelector('input')!
     const alert = editor.querySelector<HTMLElement>('[role="alert"]')!
     const [cancel, save] = editor.querySelectorAll('button')
-    const label = leaving ? 'Remove score' : posting ? 'Post score' : 'Save changes'
     save.textContent = label
     cancel.onclick = () => (previous ? display(previous) : dialog.close())
-    editor.querySelector('p')!.textContent = leaving
-      ? 'Remove your public nickname and score? You won’t be able to post past runs again. Your personal best stays on this device.'
-      : posting
-        ? 'Posting is optional. Only your nickname and best posted result are public. Manage your entry in this browser. Clearing site data removes your access.'
-        : 'Your new nickname will appear next to your best public score.'
+    editor.querySelector('p')!.textContent = message
     if (leaving) {
       field.parentElement!.remove()
       cancel.focus()

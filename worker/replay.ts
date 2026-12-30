@@ -11,7 +11,7 @@ const deadline = rankedLimit * 1000
 const movePattern = /^[a-h][1-8][a-h][1-8]$/
 
 function square(uci: string, start: number) {
-  return (uci.charCodeAt(start) - 97) * 8 + (uci.charCodeAt(start + 1) - 49)
+  return (uci.codePointAt(start)! - 97) * 8 + (uci.codePointAt(start + 1)! - 49)
 }
 
 export function moveCode(uci: unknown) {
