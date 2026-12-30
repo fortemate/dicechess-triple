@@ -54,6 +54,9 @@ function setup(doc: Document) {
   doc.body.className = 'spectator'
   displayStyles(doc)
   doc.body.append($<HTMLTemplateElement>('spectator').content.cloneNode(true))
+  // Only the separate document needs the player's IDs for the shared layout and clock.
+  for (const slot of doc.querySelectorAll<HTMLElement>('[data-mirror]'))
+    slot.id = slot.dataset.mirror!
   doc.querySelector('h2')!.insertAdjacentHTML('afterbegin', icon('trophy'))
   const mast = doc.querySelector('.mast')!
   const brand = document.querySelector('.brand')!
