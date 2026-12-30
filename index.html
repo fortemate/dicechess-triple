@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f1eeff" />
+    <title>Triple Rush · Dice Chess by Fortemate</title>
+    <link rel="icon" href="./die.svg" type="image/svg+xml" />
+  </head>
+  <body data-screen="home">
+    <header>
+      <div class="brand"><img src="./die.svg" alt="" width="40" height="40" />Fortemate</div>
+      <nav aria-label="Game controls">
+        <button
+          id="download"
+          class="tool"
+          aria-label="Save results as CSV"
+          title="Save results as CSV"
+          hidden
+        >
+          <svg
+            class="icon"
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.15"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" />
+          </svg>
+          <span>Save CSV</span>
+        </button>
+        <button id="leave" class="tool" hidden>
+          <span data-icon="close"></span><span id="leave-label">Exit run</span>
+        </button>
+        <button id="help" class="tool"><span data-icon="help"></span>How to play</button>
+        <button id="audio" class="tool circle" aria-label="Mute sound"></button>
+      </nav>
+    </header>
+    <main>
+      <div id="panel">
+        <section id="home">
+          <h1 aria-label="Dice Chess Triple Rush">
+            <span class="game-name">Dice Chess</span>
+            <span class="word first">Triple</span>
+            <span class="word second">Rush</span>
+            <svg
+              class="watch"
+              viewBox="0 0 124 132"
+              fill="none"
+              stroke="#211d42"
+              stroke-width="5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <g transform="rotate(18 64 74)">
+                <path
+                  d="M56 30V12H72V30M34 38L23 24L15 32L29 46M92 37L103 24L112 32L97 46"
+                  fill="#fffdf4"
+                />
+                <rect x="48" y="5" width="32" height="13" rx="4" fill="#a18bff" />
+                <circle cx="64" cy="79" r="48" fill="#211d42" />
+                <circle cx="64" cy="74" r="48" fill="#a68bff" />
+                <circle cx="64" cy="74" r="37" fill="#fffdf4" />
+                <path d="M64 74V40A34 34 0 0 1 98 74Z" fill="#ffdb48" stroke="none" />
+                <path d="M64 44V49M64 99V104M34 74H39M89 74H94" stroke-width="4" />
+                <path d="M49 65L64 74L81 55" stroke-width="6" />
+                <circle cx="64" cy="74" r="5" fill="#ffdb48" />
+              </g>
+            </svg>
+            <span class="rush-lines"></span>
+          </h1>
+          <div class="intro">
+            <strong>Take the king in three moves.</strong>
+            <p>10 rounds. Every millisecond left is a point.</p>
+          </div>
+          <div class="choose">
+            <span id="duration-label">Time per round</span>
+            <div id="paces" role="group" aria-labelledby="duration-label">
+              <button data-pace="5" aria-pressed="false">5s</button>
+              <button data-pace="10" aria-pressed="false">10s</button>
+              <button data-pace="15" aria-pressed="true">15s</button>
+            </div>
+          </div>
+          <button class="primary" id="start"><span data-icon="play"></span>Play</button>
+          <div class="pb" id="origin">4,000 missed wins from 4,000 real games</div>
+          <div class="pb" hidden>
+            <span data-icon="trophy"></span>Personal best <strong id="best"></strong>
+          </div>
+        </section>
+
+        <section id="play" hidden>
+          <div class="race-top">
+            <div class="round-info">Round <b id="number">01</b><span> / 10</span></div>
+            <div class="total">
+              <span data-icon="trophy"></span><b id="score">0</b> <span>pts</span>
+            </div>
+          </div>
+          <div id="progress" aria-hidden="true"></div>
+          <div id="clock" role="timer" aria-label="Seconds remaining">
+            <span id="whole"><i>1</i><i>5</i></span
+            ><span id="fraction">.<i>0</i><i>0</i><i>0</i></span
+            ><small>s</small>
+          </div>
+          <div class="bar"><div id="remaining"></div></div>
+          <div id="tray"></div>
+          <p id="hint" role="status"></p>
+        </section>
+
+        <section id="finish" hidden>
+          <div class="result-top">
+            <h2 id="summary">Run complete</h2>
+            <div class="final-score">
+              <span data-icon="trophy"></span><strong id="points"></strong> pts
+            </div>
+          </div>
+          <div id="stats"></div>
+          <div class="sheet">
+            <div class="row cap">
+              <span>Round</span><span>Time</span><span>Points</span><span></span>
+            </div>
+            <div id="splits" role="group" aria-label="Choose a round to review"></div>
+          </div>
+          <div id="actions">
+            <button class="primary" id="again"><span data-icon="play"></span>New run</button>
+            <button id="repeat" class="tool"><span data-icon="retry"></span>Retry set</button>
+          </div>
+        </section>
+      </div>
+      <section id="stage" aria-label="Three-move example">
+        <div class="frame">
+          <div id="board" aria-label="Chessboard" role="group"></div>
+          <svg id="trail" viewBox="0 0 800 800" aria-hidden="true"></svg>
+          <div id="flash" hidden></div>
+        </div>
+        <div id="example">
+          <div id="dice" role="group" aria-label="Dice"></div>
+          <div class="lesson">
+            <div id="example-label"></div>
+            <div id="path"></div>
+          </div>
+          <button class="tool circle" id="toggle" aria-label="Pause demo"></button>
+        </div>
+        <div id="pace-summary" hidden></div>
+      </section>
+    </main>
+    <dialog id="guide" aria-labelledby="guide-title">
+      <form method="dialog">
+        <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
+      </form>
+      <h2 id="guide-title">How to play</h2>
+      <p>
+        <b>Take the black king in three moves.</b> Play White. Tap a highlighted piece, then a
+        marked square. The black pieces stay still.
+      </p>
+      <p>
+        <b>Use each die once, in any order.</b> Matching dice let you move the same piece again.
+        Sometimes you need to move one piece out of another’s way.
+      </p>
+      <p>
+        <b>Beat the clock.</b> Take 4.250 seconds in a 15-second round and you earn 10,750 points. A
+        miss or timeout earns zero. Each new board gets a fresh clock.
+      </p>
+      <p>
+        Ten rounds get progressively harder. Each puzzle comes from a different real game where a
+        player missed the win.
+      </p>
+      <small
+        >Arrow keys move the cursor. Enter selects. Esc clears the selection. You can also drag a
+        piece.</small
+      >
+      <small><a href="./notices.txt" target="_blank" rel="noopener">Licenses and credits</a></small>
+    </dialog>
+    <dialog id="retry" aria-labelledby="retry-title">
+      <form method="dialog">
+        <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
+      </form>
+      <h2 id="retry-title">Retry this set</h2>
+      <p>Same ten puzzles, same order. Practice runs don’t change your personal best.</p>
+      <div class="choose">
+        <span id="retry-label">Time per round</span>
+        <div id="retry-paces" role="group" aria-labelledby="retry-label">
+          <button data-pace="5">5s</button>
+          <button data-pace="10">10s</button>
+          <button data-pace="15">15s</button>
+        </div>
+      </div>
+      <button class="primary" id="retry-start"><span data-icon="play"></span>Start practice</button>
+    </dialog>
+    <dialog id="quit" aria-labelledby="exit-title">
+      <h2 id="exit-title">End this run?</h2>
+      <p>This run won’t be saved. The clock keeps running.</p>
+      <form method="dialog">
+        <button class="tool" value="stay">Keep playing</button
+        ><button class="tool" value="end">End run</button>
+      </form>
+    </dialog>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
