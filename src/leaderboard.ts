@@ -96,23 +96,26 @@ const forms = {
     title: 'Post score',
     label: 'Post score',
     message:
-      'Posting is optional. Only your nickname and best posted result are public. Manage your entry in this browser. Clearing site data removes your access.',
+      'Posting makes your nickname, best score and any puzzle records public. You can beat a puzzle record even on a slower run. Manage your entry in this browser. Clearing site data removes your access.',
   },
   rename: {
     title: 'Edit nickname',
     label: 'Save changes',
-    message: 'Your new nickname will appear next to your best public score.',
+    message: 'Your new nickname will appear next to your best score and puzzle records.',
   },
   withdraw: {
     title: 'Leave leaderboard?',
     label: 'Remove score',
     message:
-      'Remove your public nickname and score? You won’t be able to post past runs again. Your personal best stays on this device.',
+      'Remove your public nickname, score and puzzle records? You won’t be able to post past runs again. Your personal best stays on this device.',
   },
 }
 let knownName = ''
 
-export function openLeaderboard(runId?: string, onPosted?: () => void): void {
+export function openLeaderboard(
+  runId?: string,
+  onChange?: (board: Standings, previousName?: string) => void,
+): void {
   const dialog = document.createElement('dialog')
   dialog.id = 'leaderboard'
   dialog.setAttribute('aria-labelledby', 'rank-title')
@@ -227,7 +230,7 @@ export function openLeaderboard(runId?: string, onPosted?: () => void): void {
         else field.focus()
         return
       }
-      if (posting) onPosted?.()
+      onChange?.(updated, previous?.me?.name)
       display(updated)
     }
   }

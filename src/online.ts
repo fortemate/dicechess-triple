@@ -1,5 +1,6 @@
 import { rounds } from './draw.ts'
 import type { Run } from './run.ts'
+import { readBests } from './achievements.ts'
 import type { Standings } from './standings.ts'
 
 declare const REPLAY_VERSION: string
@@ -33,7 +34,7 @@ async function request(path: string, body: object, timeout = 5000) {
 
 export async function deal(catalog: readonly string[]) {
   try {
-    const { runId, deck } = await request('start', { version: REPLAY_VERSION }, 1500)
+    const { runId, deck, bests } = await request('start', { version: REPLAY_VERSION }, 1500)
     const size = catalog.length / rounds
     if (
       typeof runId !== 'string' ||
@@ -43,7 +44,7 @@ export async function deal(catalog: readonly string[]) {
       !deck.every((i, n) => Number.isInteger(i) && Math.floor(i / size) === n)
     )
       return
-    return { runId, deck: deck.map((i: number) => catalog[i]) }
+    return { runId, deck: deck.map((i: number) => catalog[i]), bests: readBests(bests) }
   } catch {
     // Network failures, stale builds and unavailable storage all allow local play.
     return
@@ -65,7 +66,13 @@ export async function leaderboard(
   name?: string,
   runId?: string,
 ): Promise<Standings> {
-  const board = await request('leaderboard', { action, name, runId })
+  const board = await request('leaderboard', {
+    action,
+    name,
+    runId,
+    puzzleRecords: action === 'post' ? true : undefined,
+  })
   if (!Array.isArray(board?.top)) throw new Error('unavailable')
+  if (action === 'post') board.bests = readBests(board.bests)
   return board
 }

@@ -1,7 +1,9 @@
 import type { D1Database } from '@cloudflare/workers-types'
 import catalog from '../src/catalog.json'
 import { draw, feedbackMs, readyMs, rounds } from '../src/draw.ts'
+import { minPuzzleMs } from '../src/standings.ts'
 import { RankingError } from './leaderboard.ts'
+import { bestsQuery, puzzleBests } from './puzzles.ts'
 import { replay } from './replay.ts'
 import graph from './replay.bin'
 
@@ -11,6 +13,15 @@ export const lifetime = 60 * 60 * 1000
 type Deal = { version: string; deck: number[] }
 function invalid(): never {
   throw new RankingError('invalid_run')
+}
+
+function puzzles(deck: number[], captures: (number | null)[] = []) {
+  return JSON.stringify(
+    deck.map((slot, i) => {
+      const ms = captures[i]
+      return { dfen: catalog[slot], ms: ms != null && ms >= minPuzzleMs ? ms : null }
+    }),
+  )
 }
 
 export async function start(db: D1Database, player: string, version: unknown) {
@@ -32,7 +43,7 @@ export async function start(db: D1Database, player: string, version: unknown) {
   ).map((p) => catalog.indexOf(p))
   const runId = crypto.randomUUID()
   const started = Date.now()
-  await db.batch([
+  const [, , records] = await db.batch([
     db
       .prepare(
         'DELETE FROM sessions WHERE id IN (SELECT id FROM sessions WHERE started<? LIMIT 50)',
@@ -41,8 +52,9 @@ export async function start(db: D1Database, player: string, version: unknown) {
     db
       .prepare('INSERT INTO sessions(id,player,started,deck) VALUES(?,?,?,?)')
       .bind(runId, player, started, JSON.stringify({ version, deck })),
+    bestsQuery(db, 'deal').bind(puzzles(deck)),
   ])
-  return { runId, deck }
+  return { runId, deck, bests: puzzleBests(records) }
 }
 
 export async function finish(
@@ -71,10 +83,13 @@ export async function finish(
   // check on the whole run, not independent proof of each client timestamp.
   const overhead = now - session.started - readyMs - feedbackMs * rounds - result.elapsed
   if (overhead < -250 || overhead > 6000) invalid()
+  const { captures, ...totals } = result
   const saved = await db
-    .prepare('UPDATE sessions SET score=?,kings=? WHERE player=? AND id=? AND score IS NULL')
-    .bind(result.score, result.kings, player, id)
+    .prepare(
+      'UPDATE sessions SET score=?,kings=?,puzzles=? WHERE player=? AND id=? AND score IS NULL',
+    )
+    .bind(result.score, result.kings, puzzles(deck, captures), player, id)
     .run()
   if (!saved.meta.changes) invalid()
-  return result
+  return totals
 }

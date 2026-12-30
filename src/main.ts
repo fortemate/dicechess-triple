@@ -21,7 +21,10 @@ import {
   showBoard,
 } from './view.ts'
 import { stats, resultsCsv } from './report.ts'
-import { chime } from './sound.ts'
+import { cue } from './sound.ts'
+import { tickSecond, updateHolder } from './achievements.ts'
+import { banner, markRecords, roundFeedback, showBestTime, showHolder } from './feedback.ts'
+import type { PuzzleBests, Standings } from './standings.ts'
 
 const pref = (key: string, value?: string) => {
   try {
@@ -37,6 +40,8 @@ let pace: Limit = limits.find((n) => n === Number(pref('pace'))) ?? 15
 let sound = pref('sound') !== 'off'
 let practice = false
 let runId: string | undefined
+let bests: PuzzleBests = []
+let lastTick = 0
 let generation = 0
 let run: Run | undefined
 let selected = ''
@@ -63,7 +68,7 @@ $('audio').onclick = () => {
   sound = !sound
   pref('sound', sound ? 'on' : 'off')
   soundIcon()
-  chime(sound, 490, 660)
+  cue(sound, 'enable')
 }
 $('help').onclick = () => guide.showModal()
 $('leave').onclick = () => {
@@ -93,7 +98,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('[data-pace]')
   button.onclick = () => {
     const choice = Number(button.dataset.pace) as Limit
     selectLimit(choice)
-    chime(sound, 380 + choice * 17)
+    cue(sound, 'select')
   }
 }
 function stop() {
@@ -115,6 +120,8 @@ function switchScreen(to: typeof screen) {
   $('example').hidden = to === 'play'
   $('pace-summary').hidden = to !== 'finish'
   $('flash').hidden = true
+  showHolder()
+  showBestTime()
   $('dice').classList.toggle('large', to === 'play')
   ;(to === 'play' ? $('tray') : $('example')).prepend($('dice'))
   $('stage').setAttribute(
@@ -208,13 +215,13 @@ function choose(i: number) {
     game.play(uci, now)
     selected = ''
     if (!game.active) return endRound(uci)
-    chime(sound, 390 + game.moves.length * 75)
+    cue(sound, 'move')
     updateBoard(uci)
   } else {
     const legal = Object.keys(game.turn.moves).some((m) => m.startsWith(sq))
     if (legal && selected !== sq) {
       selected = sq
-      chime(sound, 320)
+      cue(sound, 'select')
     } else selected = ''
     updateBoard()
   }
@@ -258,7 +265,11 @@ function tick() {
   if (!run?.active) return
   const now = performance.now()
   if (run.expire(now)) return endRound()
-  clock(run.remaining(now))
+  const left = run.remaining(now)
+  const second = tickSecond(left)
+  if (second && second !== lastTick && !document.hidden && !quit.open) cue(sound, 'tick')
+  lastTick = second
+  clock(left)
   frame = requestAnimationFrame(tick)
 }
 function progress() {
@@ -283,6 +294,8 @@ function nextRound() {
       return
     }
     $('flash').hidden = true
+    lastTick = 0
+    showBestTime(bests[run.splits.length])
     run.start(performance.now())
     cursor = squares.indexOf(Object.keys(run.turn.moves)[0].slice(0, 2))
     progress()
@@ -291,32 +304,15 @@ function nextRound() {
     tick()
   })
 }
-function banner(kind: string, headline: string, caption: string) {
-  const flash = $('flash')
-  flash.className = kind
-  flash.innerHTML = `<div><strong>${headline}</strong><span>${caption}</span></div>`
-  flash.hidden = false
-}
 function endRound(uci?: string) {
   if (!run) return
   cancelAnimationFrame(frame)
   cleanDrag()
   selected = ''
-  const split = run.splits.at(-1)!
   clock(run.remaining(performance.now()))
   progress()
   updateBoard(uci)
-  const win = split.outcome === 'capture'
-  const label = win ? 'Captured' : split.outcome === 'timeout' ? 'Time’s up' : 'Missed'
-  const pts = '+' + number(split.points)
-  $('hint').textContent = label + ' · ' + pts + ' pts'
-  if (win) chime(sound, 523, 659, 784)
-  else chime(sound, 240, 173)
-  banner(
-    win ? 'win' : 'loss',
-    win ? pts : label,
-    win ? 'Captured in ' + seconds(split.elapsed) : '0 points',
-  )
+  cue(sound, roundFeedback(run.splits, bests[run.splits.length - 1]))
   delay = window.setTimeout(nextRound, feedbackMs)
 }
 async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
@@ -325,6 +321,7 @@ async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
   practice = practiceLimit !== undefined
   run = undefined
   runId = undefined
+  bests = []
   $('play').classList.toggle('practice', practice)
   $('board').inert = true
   $('trail').innerHTML = ''
@@ -336,10 +333,11 @@ async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
   const limit = practiceLimit ?? rankedLimit
   clock(limit * 1000, limit)
   banner('ready', 'Get ready', limit + ' seconds per round')
-  chime(sound, 440, 550)
+  cue(sound, 'ready')
   const session = practice ? undefined : await deal(catalog)
   if (screen !== 'play' || generation !== current) return
   runId = session?.runId
+  bests = session?.bests ?? []
   const deck = retryDeck ?? session?.deck ?? draw(catalog, recent)
   if (!retryDeck) recent = [...recent, ...deck].slice(-150)
   run = new Run(deck, limit)
@@ -377,11 +375,18 @@ async function ranking(game: Run, id?: string) {
   if (section.hidden) return
   status.textContent = 'Local result · Not ranked'
   if (!id) return
-  function showScores() {
+  function showScores(board: Standings, previousName?: string) {
     if (run !== game) return
-    status.textContent = 'Run verified'
+    bests = previousName ? updateHolder(bests, previousName, board.me?.name) : (board.bests ?? [])
+    const count = markRecords(game.splits, bests, board.me?.name)
+    showHolder(bests[reviewRound])
+    status.textContent = count
+      ? `${count} puzzle record${count === 1 ? '' : 's'}`
+      : board.me
+        ? 'Score posted'
+        : 'Entry removed'
     post.textContent = 'Leaderboard'
-    post.onclick = () => openLeaderboard()
+    post.onclick = () => openLeaderboard(undefined, showScores)
   }
   if (!game.score) {
     status.textContent = 'Earn points to enter the leaderboard.'
@@ -403,6 +408,7 @@ async function ranking(game: Run, id?: string) {
 function inspect(i: number) {
   const split = run!.splits[i]
   reviewRound = i
+  showHolder(bests[i])
   lesson = replay(split.dfen, split.outcome === 'capture' ? split.moves : undefined)
   index = 0
   playing = !reduced.matches
@@ -430,9 +436,19 @@ function finish() {
   const { limit, score, splits } = run
   const record = !practice && saveBest(limit, score)
   const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
-  $('summary').textContent = practice ? 'Practice' : record ? 'Personal best!' : 'Run complete'
+  const perfect = solved === splits.length
+  $('finish').classList.toggle('perfect', perfect)
+  $('finish').classList.toggle('personal', record)
+  $('summary').textContent = practice
+    ? 'Practice'
+    : record
+      ? 'Personal best!'
+      : perfect
+        ? 'Perfect run!'
+        : 'Run complete'
   $('points').textContent = number(score)
-  $('stats').textContent = `${solved}/10 kings · ${limit}s per round · ${seconds(totalTime)} played`
+  const kings = perfect ? '<b>10/10 kings</b>' : solved + '/10 kings'
+  $('stats').innerHTML = `${kings} · ${limit}s per round · ${seconds(totalTime)} played`
   $('splits').innerHTML = splits
     .map((s, i) => {
       const label =
@@ -466,6 +482,6 @@ function finish() {
   const missed = splits.findIndex((s) => s.outcome !== 'capture')
   inspect(missed < 0 ? 9 : missed)
   $('again').focus({ preventScroll: true })
-  chime(sound, 493, 587, 740, 988)
+  cue(sound, record ? 'personal' : perfect ? 'perfect' : 'finish')
 }
 home()

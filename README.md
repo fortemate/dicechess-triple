@@ -22,11 +22,21 @@ Online, **Play** requests a fresh set from the server. After ten rounds the brow
 - **Leaderboard** shows the first 20 entries and your own place even when you are outside the top 20. It shows the points needed to beat the next higher score and your top percentage once there are at least ten players.
 - You can edit your nickname or leave the leaderboard. Leaving removes your public record and invalidates earlier runs. Local personal bests survive. Clearing site data or switching browsers loses access to the profile. Remove your entry first if you want to delete it.
 
+### Puzzle records
+
+The crown beside the round number shows the fastest posted capture for that position and dice at the start of your run. Beat it to see the time you saved. This comparison fits in the normal 1.15-second pause. The game makes no requests between boards.
+
+**Post score** enters your verified captures under your nickname, even if your total falls short of your personal best. The first posted time sets a benchmark. Only a strictly faster capture replaces it. A faster player can still get there before you post. Crowns in the final report show the records you hold for those times when the server responds. Select a round to see the holder and time. Renaming updates your records. Leaving clears them and opens those positions to new benchmarks.
+
+Captures under three seconds, five consecutive captures, a perfect ten and a new personal best have distinct cues. These effects never change your points. The speaker button silences all sounds, including the last three ticks of each round. The animation respects reduced motion.
+
 ### Verification and storage
 
 A Cloudflare Worker deals one puzzle per band and checks the catalog version. It replays every move against a compact graph compiled from the engine at build time, recognizes any legal winning line, enforces the 10-second deadlines and recalculates the total. The server compares the sum of the round times and unscored animations to the elapsed wall time. This catches implausible totals, but individual timings still come from the browser. Long background pauses can make a run ineligible.
 
-D1 stores a hash of the random browser key, the issued set, start time and verified totals. Runs expire for posting one hour after the start. New runs prune expired sessions in batches. The application stores neither raw moves nor IP addresses in D1. A posted record includes the chosen nickname, best score, kings captured and posting time. No login is required.
+D1 stores a hash of the random browser key, the issued set, start time, verified totals and eligible capture times for that session. Captures under 300 ms for all three moves are excluded from puzzle records as a basic timing check. Scoring is unchanged. Sessions expire for posting one hour after the start. New runs prune expired sessions in batches. The application stores neither raw moves nor IP addresses in D1.
+
+Posting shares the chosen nickname, best score, kings captured and posting time. The current client also opts the run into puzzle records. Each position and dice roll (DFEN) has at most one public record, with its time in milliseconds and a reference to the holder. D1 updates it conditionally in the same transaction that claims the nickname. No login is required.
 
 ## Review a run
 
@@ -47,10 +57,14 @@ The standalone HTML includes the catalog and engine and makes no ranking request
 
 [GitHub Actions](https://github.com/fortemate/dicechess-triple/actions/workflows/ci.yml) checks pull requests and pushes to `main`. It validates the puzzle catalog, builds the browser and offline editions, runs Playwright in Chromium and WebKit and checks the Cloudflare configuration.
 
-Before the first deployment, create a dedicated Cloudflare D1 database and apply [the initial migration](migrations/0001_leaderboard.sql) once. Set the repository Actions variable `RUSH_DATABASE_ID` to its UUID. Migrations are separate from CI. The `RANKINGS` binding is independent of Blitz. When the variable is missing, a placeholder allows local testing and production CI stops before deployment.
+For a fresh deployment, create a dedicated Cloudflare D1 database and apply [0001](migrations/0001_leaderboard.sql) followed by [0002](migrations/0002_puzzle_records.sql). For an existing leaderboard, apply only 0002 once before deploying the new Worker. It preserves current scores. Historical totals cannot be used to reconstruct puzzle times.
 
-Only builds from `main` can deploy. The deployment job uses the tested artifact, verifies that the commit is still current, publishes to `rush.fortemate.com` and compares the live HTML, JavaScript and CSS with the build. Only the publish step receives `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The final health check reads both D1 tables without posting a score.
+Set the repository Actions variable `RUSH_DATABASE_ID` to the database UUID. Migrations are separate from CI. The `RANKINGS` binding is independent of Blitz. When the variable is missing, a placeholder allows local testing and production CI stops before deployment.
+
+Only builds from `main` can deploy. The deployment job uses the tested artifact, verifies that the commit is still current, publishes to `rush.fortemate.com` and compares the live HTML, JavaScript and CSS with the build. Only the publish step receives `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The final health check reads the ranking schema without posting a score.
 
 ## Credits
+
+Wood, capture and crown sound effects were generated with ElevenLabs, trimmed and levelled for Triple Rush. Both editions embed the clips and play them locally with Web Audio.
 
 Based on [Fortemate Dice Chess Blitz](https://github.com/fortemate/dicechess-blitz/tree/9bd7539d582bfef96c812e52360f02c368fd6b1b), including the board artwork, rules adapter and position analysis. Uses [Dice Chess Engine](https://github.com/fortemate/dicechess-engine) 0.19.3. Code under AGPL-3.0-only. See [LICENSE](LICENSE) and [notices](public/notices.txt).

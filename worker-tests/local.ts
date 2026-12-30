@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { Miniflare } from 'miniflare'
 
 export async function localWorker() {
@@ -13,13 +13,16 @@ export async function localWorker() {
   config.manifest = { mainModule, modules }
   const mf = new Miniflare({ workers: [{ config }], telemetry: { enabled: false } })
   const db = await mf.getD1Database('RANKINGS')
-  const schema = await readFile('migrations/0001_leaderboard.sql', 'utf8')
-  await db.batch(
-    schema
-      .trim()
-      .split(/\n\s*\n/)
-      .map((sql) => db.prepare(sql)),
-  )
+  for (const migration of (await readdir('migrations')).sort()) {
+    if (!migration.endsWith('.sql')) continue
+    const schema = await readFile('migrations/' + migration, 'utf8')
+    await db.batch(
+      schema
+        .trim()
+        .split(/\n\s*\n/)
+        .map((sql) => db.prepare(sql)),
+    )
+  }
 
   return { mf, db, rate: config.env.REQUESTS.simple }
 }
