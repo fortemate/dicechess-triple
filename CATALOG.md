@@ -40,4 +40,10 @@ These are structural estimates. A player may spot a familiar pattern faster than
 
 Run `node --test tests/catalog.test.ts` to check the checked-in catalog, including legal trees and difficulty order. No private inputs are needed.
 
-For maintainers with the original audit snapshot, run `node scripts/catalog.ts <directory>` from the project root. Supply the directory containing `valid48.json`, `audit48-0.json` through `audit48-5.json`, `source48.tsv` and `ep-reject.json`. This rebuilds `src/catalog.json` deterministically from the snapshot. The audit inputs stay outside the repository. The public file alone cannot prove the one-miss history of a game.
+Maintainers can rebuild the catalog from the original audit snapshot. Keep the snapshot outside the repository. From the directory containing `valid48.json`, `audit48-0.json` through `audit48-5.json`, `source48.tsv` and `ep-reject.json`, run the selector by its absolute path.
+
+```sh
+node /path/to/dicechess-triple/scripts/catalog.ts
+```
+
+The selector reads these fixed filenames from the working directory and writes `src/catalog.json` in the project that contains the script. The same snapshot produces the same catalog. The public file alone cannot prove the one-miss history of a game.

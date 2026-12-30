@@ -96,8 +96,9 @@ export function roundFeedback(splits: readonly Split[], target?: PuzzleBest | nu
   }
   const caption = effect === 'capture' ? 'Captured in ' + time : time + ' · ' + pts + ' pts'
   const flash = banner('win', labels[effect], caption, effect)
-  const hint =
-    effect === 'streak' ? '5 in a row!' : effect === 'record' ? 'Beat the puzzle best!' : 'Captured'
+  let hint = 'Captured'
+  if (effect === 'streak') hint = '5 in a row!'
+  if (effect === 'record') hint = 'Beat the puzzle best!'
   $('hint').textContent = hint + ' · ' + pts + ' pts'
   if (effect !== 'capture') flash.firstElementChild!.insertAdjacentHTML('beforeend', spark + spark)
   if (effect === 'record') celebrate(flash, split)
