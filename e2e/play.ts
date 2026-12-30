@@ -5,14 +5,12 @@ import { squares } from '../src/rules.ts'
 export async function opening(page: Page) {
   const tiles = await page
     .locator('#board [data-square]')
-    .evaluateAll((nodes) =>
-      Object.fromEntries(
-        nodes.map((el) => [el.getAttribute('data-square'), el.getAttribute('data-piece')]),
-      ),
+    .evaluateAll((nodes: HTMLElement[]) =>
+      Object.fromEntries(nodes.map((el) => [el.dataset.square, el.dataset.piece])),
     )
   const roll = await page
     .locator('#dice [data-face]')
-    .evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-face')).join(''))
+    .evaluateAll((nodes: HTMLElement[]) => nodes.map((el) => el.dataset.face).join(''))
   const board = squares.map((sq) => tiles[sq]).join('')
   expect(board).toHaveLength(64)
   expect(roll).toHaveLength(3)

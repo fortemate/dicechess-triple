@@ -41,6 +41,7 @@ export class Booth {
   private timer = 0
   private day = ''
   private until = 0
+  private hiddenUntil = 0
 
   constructor(catalog: readonly string[], home: () => void, start: () => void) {
     this.data = new BoothStore(catalog, browserStorage())
@@ -65,6 +66,15 @@ export class Booth {
     entry.onclose = () => {
       field.value = ''
     }
+    document.addEventListener('visibilitychange', () => {
+      if (!this.enabled) return
+      if (document.hidden && document.body.dataset.screen === 'play')
+        this.hiddenUntil = Date.now() + 10000
+      else {
+        this.tick()
+        this.hiddenUntil = 0
+      }
+    })
     for (const event of ['click', 'pointerdown', 'keydown', 'input', 'wheel', 'pointermove']) {
       document.addEventListener(event, () => this.activity(), { passive: true })
     }
@@ -91,6 +101,7 @@ export class Booth {
   }
 
   welcome() {
+    this.hiddenUntil = 0
     this.player = ''
     if (this.enabled) this.refresh()
   }
@@ -139,7 +150,15 @@ export class Booth {
 
   private tick() {
     const now = new Date()
-    if (this.day !== now.toDateString()) this.refresh()
+    if (this.day !== now.toDateString()) {
+      $('booth-result').querySelector('strong')!.textContent = ''
+      this.refresh()
+    }
+    if (this.hiddenUntil && now.getTime() >= this.hiddenUntil) {
+      quit.close('stay')
+      this.home()
+      return
+    }
     const left = Math.ceil((this.until - now.getTime()) / 1000)
     if (document.body.dataset.screen === 'finish') {
       if (left <= 0) this.home()

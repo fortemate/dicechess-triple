@@ -21,7 +21,7 @@ Select **Booth mode → Play on one screen**. The welcome screen has one Play bu
 - Press **Play**, leave the nickname blank for a guest number or enter a name to show at the booth, then choose **Start run**. Use different nicknames for different people. Play ten rounds of ten seconds each.
 - Every visitor gets a fresh draw, including the first puzzle. The station draws once from each difficulty band and deals all 4,000 positions before starting another cycle. Starting a run reserves all ten, even if the player leaves early.
 - The station keeps each nickname’s highest positive score in a local top five and the fastest eligible time for each puzzle. Equal scores keep arrival order. Both boards reset at local midnight, based on the finish date. The puzzle rotation continues across days.
-- Review a round or choose **Next player**. The welcome screen returns after ten idle seconds on the results screen. An abandoned exit prompt ends the run after ten seconds. Entry and settings dialogs close after 30 seconds of inactivity and the guide after 60.
+- Review a round or choose **Next player**. The welcome screen returns after ten idle seconds on the results screen. A hidden player tab or an abandoned exit prompt ends an unfinished run after ten seconds. Entry and settings dialogs close after 30 seconds of inactivity and the guide after 60.
 - **Booth mode → Exit booth mode** returns to solo play. Reloading also returns to solo play. Scores and draw history survive in browser storage when available. With storage blocked, keep the tab open. Booth mode never sends runs to the API or changes a personal best.
 
 ## Global leaderboard

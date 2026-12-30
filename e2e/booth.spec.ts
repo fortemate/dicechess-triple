@@ -134,3 +134,24 @@ test('a late ranked response cannot reserve a booth set', async ({ page }) => {
   )
   expect(count).toBe(0)
 })
+
+test('only an abandoned hidden player tab ends an active booth run', async ({ page }) => {
+  await page.clock.install()
+  await page.goto('/')
+  await station(page)
+  await guest(page)
+  const hide = (hidden: boolean) =>
+    page.evaluate((state) => {
+      Object.defineProperty(document, 'hidden', { value: state, configurable: true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, hidden)
+  await hide(true)
+  await page.clock.fastForward(2500)
+  await hide(false)
+  await ready(page, 1)
+  await hide(true)
+  await page.clock.fastForward(11000)
+  await hide(false)
+  await expect(page.locator('#home')).toBeVisible()
+  await expect(page.locator('#booth-top li')).toHaveCount(0)
+})

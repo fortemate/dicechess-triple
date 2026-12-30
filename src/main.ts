@@ -6,7 +6,7 @@ import { openLeaderboard } from './leaderboard.ts'
 import { icon, spark } from './art.ts'
 import catalog from './catalog.json'
 import { cells, squares } from './rules.ts'
-import { best, draw, limits, Run, saveBest, type Limit } from './run.ts'
+import { best, draw, limits, Run, saveBest, type Split, type Limit } from './run.ts'
 import { replay, sample } from './review.ts'
 import {
   $,
@@ -438,40 +438,16 @@ $('download').onclick = () => {
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
-function finish() {
-  if (!run) return
-  if (quit.open) quit.close('stay')
-  switchScreen('finish')
-  $('again-label').textContent = practice ? 'New practice' : 'New run'
-  if (booth.active) $('again-label').textContent = 'Next player'
-  void ranking(run, runId)
-  const { limit, score, splits } = run
-  const record = !practice && !booth.active && saveBest(limit, score)
-  const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
-  const perfect = solved === splits.length
-  $('finish').classList.toggle('perfect', perfect)
-  $('finish').classList.toggle('personal', record)
-  $('summary').textContent = practice
-    ? 'Practice'
-    : record
-      ? 'Personal best!'
-      : perfect
-        ? 'Perfect run!'
-        : 'Run complete'
-  $('points').textContent = number(score)
-  const kings = perfect ? '<b>10/10 kings</b>' : solved + '/10 kings'
-  $('stats').innerHTML = `${kings} · ${limit}s per round · ${seconds(totalTime)} played`
+function splitLabel(s: Split, fastest?: number) {
+  if (s.outcome === 'capture') return s.elapsed === fastest ? 'Best' : ''
+  return s.outcome === 'timeout' ? 'Time up' : 'Miss'
+}
+function showSplits(splits: Split[], fastest?: number) {
   $('splits').innerHTML = splits
     .map((s, i) => {
-      const label =
-        s.outcome === 'capture'
-          ? s.elapsed === fastest
-            ? 'Best'
-            : ''
-          : s.outcome === 'timeout'
-            ? 'Time up'
-            : 'Miss'
-      return `<button class="row" data-outcome="${s.outcome}" aria-label="Review round ${i + 1}, ${s.outcome}, ${seconds(s.elapsed)}, ${s.points} points"><span>${pad(i + 1)} ${label ? `<small>${label}</small>` : ''}</span><span>${seconds(s.elapsed)}</span><span>${number(s.points)}</span><span>${icon('play')}</span></button>`
+      const label = splitLabel(s, fastest)
+      const badge = label ? `<small>${label}</small>` : ''
+      return `<button class="row" data-outcome="${s.outcome}" aria-label="Review round ${i + 1}, ${s.outcome}, ${seconds(s.elapsed)}, ${s.points} points"><span>${pad(i + 1)} ${badge}</span><span>${seconds(s.elapsed)}</span><span>${number(s.points)}</span><span>${icon('play')}</span></button>`
     })
     .join('')
   ;[...$('splits').querySelectorAll('button')].forEach(
@@ -488,6 +464,30 @@ function finish() {
           })
       }),
   )
+}
+function summary(record: boolean, perfect: boolean) {
+  if (practice) return 'Practice'
+  if (record) return 'Personal best!'
+  return perfect ? 'Perfect run!' : 'Run complete'
+}
+function finish() {
+  if (!run) return
+  if (quit.open) quit.close('stay')
+  switchScreen('finish')
+  $('again-label').textContent = practice ? 'New practice' : 'New run'
+  if (booth.active) $('again-label').textContent = 'Next player'
+  void ranking(run, runId)
+  const { limit, score, splits } = run
+  const record = !practice && !booth.active && saveBest(limit, score)
+  const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
+  const perfect = solved === splits.length
+  $('finish').classList.toggle('perfect', perfect)
+  $('finish').classList.toggle('personal', record)
+  $('summary').textContent = summary(record, perfect)
+  $('points').textContent = number(score)
+  const kings = perfect ? '<b>10/10 kings</b>' : solved + '/10 kings'
+  $('stats').innerHTML = `${kings} · ${limit}s per round · ${seconds(totalTime)} played`
+  showSplits(splits, fastest)
   $('pace-summary').innerHTML =
     '<b>Captures by time</b>' +
     thresholds.map((t) => `<span>Under ${t.seconds}s <b>${t.count}/10</b></span>`).join('')
@@ -499,6 +499,7 @@ function finish() {
   const missed = splits.findIndex((s) => s.outcome !== 'capture')
   inspect(missed < 0 ? 9 : missed)
   $('again').focus({ preventScroll: true })
-  cue(sound, record ? 'personal' : perfect ? 'perfect' : 'finish')
+  const ending = perfect ? 'perfect' : 'finish'
+  cue(sound, record ? 'personal' : ending)
 }
 home()
