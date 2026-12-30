@@ -191,6 +191,10 @@
       <button id="booth-enable" class="primary">
         <span data-icon="monitor"></span>Play on one screen
       </button>
+      <button id="booth-display" class="tool">
+        <span data-icon="expand"></span>Open spectator screen
+      </button>
+      <output id="display-error"></output>
       <button id="booth-disable" class="tool" hidden>Exit booth mode</button>
     </dialog>
     <dialog id="booth-entry" aria-labelledby="booth-welcome">
@@ -280,6 +284,42 @@
         ><button class="tool" value="end">End run</button>
       </form>
     </dialog>
+    <template id="spectator">
+      <div class="arena">
+        <div class="mast">
+          <div class="display-tools">
+            <time></time>
+            <button class="tool circle" aria-label="Enter fullscreen"></button>
+          </div>
+        </div>
+        <section class="live" aria-label="Current game">
+          <span class="phase"></span>
+          <bdi class="entrant"></bdi>
+          <div class="challenge">Take the king<br />in three moves.</div>
+          <div class="pace">10 rounds · 10 seconds each</div>
+          <div class="round-info">Round <b data-mirror="number"></b><span> / 10</span></div>
+          <div data-mirror="progress"></div>
+          <div class="timer">
+            <div class="bar"><div data-mirror="remaining"></div></div>
+          </div>
+          <div data-mirror="dice" inert></div>
+          <div class="route">
+            <div data-mirror="example-label"></div>
+            <div data-mirror="path"></div>
+          </div>
+          <div class="points"><strong data-mirror="score"></strong> pts</div>
+          <div data-mirror="target"></div>
+          <div class="captures"></div>
+        </section>
+        <div class="mirror" inert></div>
+        <section class="standings">
+          <h2>Today’s top 5</h2>
+          <ol></ol>
+          <div class="gap"></div>
+        </section>
+      </div>
+    </template>
+
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
