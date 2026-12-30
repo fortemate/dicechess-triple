@@ -25,6 +25,67 @@ function rejects(promise, code) {
   return assert.rejects(promise, (e) => e instanceof RankingError && e.code === code)
 }
 
+async function attempt(db, player, id, score, ms, started = cutoff) {
+  await session(db, player, id, score, 1, started)
+  await db
+    .prepare('UPDATE sessions SET puzzles=? WHERE id=?')
+    .bind(
+      JSON.stringify([
+        { dfen: 'same board QQQ', ms },
+        { dfen: 'same board RRR', ms: null },
+      ]),
+      id,
+    )
+    .run()
+}
+
+test('puzzle bests improve on a lower total, keep the first holder on ties and respect withdrawal', async (t) => {
+  const db = await setup(t)
+  await attempt(db, a, 'first', 50_000, 3000)
+  await attempt(db, b, 'tie', 60_000, 3000)
+  await attempt(db, a, 'faster', 40_000, 2500)
+  const current = async () => (await standings(db, b, 'tie')).bests
+  await publish(db, a, 'first', 'Ada', cutoff, true)
+  await publish(db, b, 'tie', 'Bee', cutoff, true)
+  assert.deepEqual(await current(), [{ name: 'Ada', ms: 3000 }, null])
+  await publish(db, a, 'faster', 'Ada', cutoff, true)
+  await publish(db, b, 'tie', 'Bee', cutoff, true)
+  assert.equal((await standings(db, a)).me.score, 50_000)
+  assert.deepEqual(await current(), [{ name: 'Ada', ms: 2500 }, null])
+  await withdraw(db, a)
+  assert.deepEqual(await current(), [null, null])
+})
+
+test('a failed attempt to change nickname or an expired run cannot replace a record', async (t) => {
+  const db = await setup(t)
+  await attempt(db, a, 'first', 20_000, 3000)
+  await session(db, b, 'old', 9000, 1)
+  await attempt(db, b, 'fast', 30_000, 1650)
+  await attempt(db, b, 'expired', 90_000, 750, cutoff - 1)
+  await publish(db, a, 'first', 'Ada', cutoff, true)
+  // A verified, pre-migration session has no per-puzzle evidence.
+  await publish(db, b, 'old', 'Bee', cutoff, true)
+  assert.equal((await standings(db, b, 'old')).bests, undefined)
+  await rejects(publish(db, b, 'fast', 'ADA', cutoff, true), 'name_taken')
+  await rejects(publish(db, b, 'expired', 'Bee', cutoff, true), 'invalid_run')
+  assert.deepEqual((await standings(db, b, 'fast')).bests, [{ name: 'Ada', ms: 3000 }, null])
+  await publish(db, b, 'fast', 'Bee', cutoff, true)
+  await withdraw(db, a)
+  assert.deepEqual((await standings(db, b, 'fast')).bests, [{ name: 'Bee', ms: 1650 }, null])
+})
+
+test('concurrent posts and stale retries can only lower the winning time', async (t) => {
+  const db = await setup(t)
+  await attempt(db, a, 'slow', 70_000, 2300)
+  await attempt(db, b, 'fast', 60_000, 2200)
+  await Promise.all([
+    publish(db, a, 'slow', 'Ada', cutoff, true),
+    publish(db, b, 'fast', 'Bee', cutoff, true),
+  ])
+  await publish(db, a, 'slow', 'Ada', cutoff, true)
+  assert.deepEqual((await standings(db, a, 'slow')).bests, [{ name: 'Bee', ms: 2200 }, null])
+})
+
 test('posting requires an owned, completed, positive session inside the posting window', async (t) => {
   const db = await setup(t)
   await session(db, a, 'unfinished', null, null)

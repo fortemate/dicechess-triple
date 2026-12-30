@@ -28,20 +28,37 @@ test('replays a browser run across all bands with the issued puzzle order', () =
     elapsed += ms
   }
   assert.equal(game.score, 100_000 - elapsed)
-  assert.deepEqual(replay(data, order, game.splits), { score: game.score, kings: 10, elapsed })
+  assert.deepEqual(replay(data, order, game.splits), {
+    score: game.score,
+    kings: 10,
+    elapsed,
+    captures: order.map((i) => i * 1111),
+  })
   assert.throws(() => replay(data, deck, game.splits), /Illegal move/)
 })
 
 test('credits only legal captures and includes misses and timeouts in elapsed time', () => {
   const win = { moves: capture, elapsed: 1234, points: 0, outcome: 'miss' }
   const loss = { moves: miss, elapsed: 1234, points: 9999, outcome: 'capture' }
-  assert.deepEqual(replay(data, deck, run(win)), { score: 8766, kings: 1, elapsed: 91_234 })
-  assert.deepEqual(replay(data, deck, run(loss)), { score: 0, kings: 0, elapsed: 91_234 })
+  const empty = Array(10).fill(null)
+  assert.deepEqual(replay(data, deck, run(win)), {
+    score: 8766,
+    kings: 1,
+    elapsed: 91_234,
+    captures: [1234, ...empty.slice(1)],
+  })
+  assert.deepEqual(replay(data, deck, run(loss)), {
+    score: 0,
+    kings: 0,
+    elapsed: 91_234,
+    captures: empty,
+  })
   for (const moves of [[], capture.slice(0, 1), miss.slice(0, 2)]) {
     assert.deepEqual(replay(data, deck, run({ moves, elapsed: 10_000 })), {
       score: 0,
       kings: 0,
       elapsed: 100_000,
+      captures: empty,
     })
     assert.throws(() => replay(data, deck, run({ moves, elapsed: 9999 })), /round ending/)
   }

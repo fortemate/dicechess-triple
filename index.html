@@ -97,6 +97,7 @@
         <section id="play" hidden>
           <div class="race-top">
             <div class="round-info">Round <b id="number">01</b><span> / 10</span></div>
+            <div id="target" hidden></div>
             <div class="total">
               <span data-icon="trophy"></span><b id="score">0</b> <span>pts</span>
             </div>
@@ -152,6 +153,7 @@
           </div>
           <button class="tool circle" id="toggle" aria-label="Pause demo"></button>
         </div>
+        <div id="holder" hidden></div>
         <div id="pace-summary" hidden></div>
       </section>
     </main>
@@ -178,9 +180,11 @@
         player missed the win.
       </p>
       <p id="online-guide">
-        <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server.
-        Only you can choose to post your score. Offline runs count toward your local best.
-        <b>Practice</b> and retries stay on your device and never affect records.
+        <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server. The
+        crown shows the fastest posted time for this puzzle when your run started. Choose
+        <b>Post score</b> to publish your best score and any puzzle records under your nickname.
+        Offline runs count toward your local best. <b>Practice</b> and retries stay on your device
+        and never affect records.
       </p>
       <small
         >Arrow keys move the cursor. Enter selects. Esc clears the selection. You can also drag a

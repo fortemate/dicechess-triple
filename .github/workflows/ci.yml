@@ -95,6 +95,6 @@ jobs:
               sleep 5
             done
           done
-      - name: Verify the deployed API can read both D1 tables
+      - name: Verify the deployed API can read the ranking and puzzle record tables
         run: |
           curl -fsS --retry 5 --retry-all-errors --max-time 10 "https://rush.fortemate.com/api/health?revision=$GITHUB_SHA" | jq -e '.ok == true'

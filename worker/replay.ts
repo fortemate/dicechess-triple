@@ -61,6 +61,7 @@ export function replay(data: ArrayBuffer, deck: readonly number[], splits: unkno
   if (deck.length !== rounds || !Array.isArray(splits) || splits.length !== rounds)
     throw new Error('Invalid run length')
   const play = readGraph(data)
+  const captures = Array<number | null>(rounds).fill(null)
   let score = 0
   let kings = 0
   let elapsed = 0
@@ -76,10 +77,11 @@ export function replay(data: ArrayBuffer, deck: readonly number[], splits: unkno
     const unfinished = end >= 2
     if (unfinished !== (ms === deadline)) throw new Error('Invalid round ending')
     if (end === 1) {
+      captures[i] = ms
       score += deadline - ms
       kings++
     }
     elapsed += ms
   }
-  return { score, kings, elapsed }
+  return { score, kings, elapsed, captures }
 }

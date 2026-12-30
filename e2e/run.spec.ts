@@ -128,6 +128,44 @@ test('win all ten rounds and retry the same set', async ({ page, hasTouch }) => 
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
 })
 
+test('a live puzzle improvement stays provisional and never carries over to practice', async ({
+  page,
+}) => {
+  const calls = apiRequests(page)
+  await page.route('**/api/start', (route) =>
+    route.fulfill({
+      json: {
+        runId: '00000000-0000-4000-8000-000000000001',
+        deck: Array.from({ length: 10 }, (_, i) => i * 400),
+        bests: [{ name: 'Ace', ms: 9812 }, ...Array(9).fill(null)],
+      },
+    }),
+  )
+  await page.locator('#audio').click()
+  await page.reload()
+  await expect(page.locator('#audio')).toHaveAccessibleName('Enable sound')
+  await page.locator('#start').click()
+  await ready(page, 1)
+  await expect(page.locator('#target')).toHaveText('9.812s')
+  await page.clock.fastForward(1450)
+  await playLine(page, solution(position(await opening(page))))
+  await expect(page.locator('#flash')).toHaveAttribute('data-effect', 'record')
+  await expect(page.locator('#flash')).toContainText('faster!')
+  await expect(page.locator('#flash .crown')).toBeVisible()
+  await expect(page.locator('#flash .confetti')).toHaveCount(0) // Reduced motion.
+  await page.clock.fastForward(1200)
+  await ready(page, 2)
+  await expect(page.locator('#target')).toBeHidden()
+  await page.locator('#leave').click()
+  await page.locator('#quit [value="end"]').click()
+  await startPractice(page, 10)
+  await ready(page, 1)
+  await expect(page.locator('#target')).toBeHidden()
+  await page.locator('#audio').click()
+  await expect(page.locator('#audio')).toHaveAccessibleName('Mute sound')
+  expect(calls).toHaveLength(1)
+})
+
 test('five-second deadlines award zero and New run stays in practice', async ({ page }) => {
   const calls = apiRequests(page)
   await startPractice(page, 5)

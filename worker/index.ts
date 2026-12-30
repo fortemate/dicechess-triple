@@ -21,8 +21,8 @@ async function dispatch(
   if (path === '/api/finish') return finish(db, player, runId, body.splits, now)
   switch (body.action) {
     case 'post':
-      await publish(db, player, runId, name, now - lifetime)
-      break
+      await publish(db, player, runId, name, now - lifetime, body.puzzleRecords === true)
+      return standings(db, player, body.puzzleRecords === true ? runId : undefined)
     case 'rename':
       await rename(db, player, name)
       break
@@ -47,7 +47,7 @@ async function respond(request: Request, env: Env) {
   if (!(await env.REQUESTS.limit({ key })).success) return error(429, 'rate_limit')
   if (health) {
     await env.RANKINGS.prepare(
-      'SELECT 1 FROM sessions UNION ALL SELECT 1 FROM leaderboard LIMIT 1',
+      'SELECT puzzles IS NULL FROM sessions UNION ALL SELECT 1 FROM leaderboard UNION ALL SELECT 1 FROM puzzle_records LIMIT 1',
     ).first()
     return Response.json({ ok: true }, { headers })
   }

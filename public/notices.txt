@@ -5,6 +5,7 @@ Built with Dice Chess Engine 0.19.3 | Fortemate
 https://github.com/fortemate/dicechess-engine
 These projects are distributed under AGPL-3.0-only, without warranty.
 The Fortemate name and logo are excluded from the software license.
+Wood, capture and crown sound effects generated with ElevenLabs for Triple Rush.
 Fonts: Anton and DM Sans, each under SIL OFL 1.1.
 
                     GNU AFFERO GENERAL PUBLIC LICENSE
