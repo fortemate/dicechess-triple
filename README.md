@@ -30,6 +30,8 @@ For two screens, choose **Booth mode → Open spectator screen**. Move the new w
 - Review a round or choose **Next player**. The welcome screen returns after ten idle seconds on the results screen. A hidden player tab or an abandoned exit prompt ends an unfinished run after ten seconds. Entry and settings dialogs close after 30 seconds of inactivity and the guide after 60.
 - **Booth mode → Exit booth mode** returns to solo play. Reloading also returns to solo play. Scores and draw history survive in browser storage when available. With storage blocked, keep the tab open. Booth mode never sends runs to the API or changes a personal best.
 
+For an unattended rehearsal with simulated visitors, use the [offline endurance test](BOOTH-TESTING.md). It checks both windows, standings, handoffs, puzzle rotation, frame timing and retained memory.
+
 ## Global leaderboard
 
 Online, **Play** requests a fresh set from the server. After ten rounds the browser sends the moves and time spent on each puzzle for verification if you earned points. Your result stays private until you choose **Post score**, enter a nickname and confirm. If the connection or verification fails, you still get your local score, replays and CSV. Local scores cannot be uploaded later.
