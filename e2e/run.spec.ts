@@ -279,7 +279,7 @@ test('standalone HTML works without a network and exports a timed report', async
   await page.getByText('Licenses and credits').click()
   await expect(page.locator('#licenses')).toBeVisible()
   await page.locator('#licenses button').click()
-  await page.locator('#guide button').click()
+  await page.locator('#guide').getByRole('button', { name: 'Close', exact: true }).click()
   await page.locator('#start').click()
   for (let i = 1; i <= 10; i++) {
     await ready(page, i)

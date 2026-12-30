@@ -202,8 +202,11 @@ body[data-booth] #guide small:has(a) {
   }
 }
 @media (max-width: 620px) and (max-height: 610px) {
+  body[data-booth][data-screen='home'] {
+    --edge: min(86vw, 197px);
+  }
   body[data-booth][data-screen='home'] main {
-    gap: 11px;
-    padding-block: 19px 8px;
+    gap: 10px;
+    padding-block: 17px 6px;
   }
 }
