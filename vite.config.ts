@@ -1,8 +1,11 @@
-import { replayVersion } from './scripts/version.ts'
+import { catalogVersion, replayVersion } from './scripts/version.ts'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  define: { REPLAY_VERSION: JSON.stringify(replayVersion) },
+  define: {
+    CATALOG_VERSION: JSON.stringify(catalogVersion),
+    REPLAY_VERSION: JSON.stringify(replayVersion),
+  },
   base: './',
   build: {
     target: 'es2022',

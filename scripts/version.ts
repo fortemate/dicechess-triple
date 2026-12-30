@@ -14,3 +14,7 @@ for (const path of [
 ])
   hash.update(readFileSync(path))
 export const replayVersion = hash.digest('hex')
+
+export const catalogVersion = createHash('sha256')
+  .update(readFileSync('src/catalog.json'))
+  .digest('hex')

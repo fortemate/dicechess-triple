@@ -31,7 +31,7 @@ test('plays ten real rounds, then posts, edits and removes a verified score', as
     for (const slot of deck) {
       await expect(page.locator('#board:not([inert])')).toBeVisible()
       // Real wall clock, including on fast CI runners. Qualify for puzzle records.
-      if (slot === deck[0]) await page.waitForTimeout(350)
+      if (slot === deck[0]) await expect(page.locator('#clock')).toHaveText(/^\s*0[0-9]\.[0-6]/)
       for (const move of solution(position(catalog[slot]))) {
         await page.locator('[data-square=' + move.slice(0, 2) + ']').click()
         await page.locator('[data-square=' + move.slice(2) + ']').click()

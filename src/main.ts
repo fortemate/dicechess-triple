@@ -1,11 +1,12 @@
 import './style.css'
+import { Booth } from './booth.ts'
 import { feedbackMs, rankedLimit, readyMs } from './draw.ts'
 import { deal, standalone, verify } from './online.ts'
 import { openLeaderboard } from './leaderboard.ts'
 import { icon, spark } from './art.ts'
 import catalog from './catalog.json'
 import { cells, squares } from './rules.ts'
-import { best, draw, limits, Run, saveBest, type Limit } from './run.ts'
+import { best, draw, limits, Run, saveBest, type Split, type Limit } from './run.ts'
 import { replay, sample } from './review.ts'
 import {
   $,
@@ -55,6 +56,7 @@ let index = 0,
   playing = false
 let reviewRound = 0
 
+const booth = new Booth(catalog, home, () => void start())
 const guide = $<HTMLDialogElement>('guide')
 const quit = $<HTMLDialogElement>('quit')
 const retry = $<HTMLDialogElement>('retry')
@@ -115,7 +117,11 @@ function switchScreen(to: typeof screen) {
   for (const id of ['home', 'play', 'finish']) $(id).hidden = to !== id
   $('help').hidden = to !== 'home'
   $('leave').hidden = to === 'home'
-  $('download').hidden = to !== 'finish'
+  $('booth').hidden = to !== 'home'
+  $('booth-result').hidden = true
+  $('repeat').hidden = booth.active
+  $('download').hidden = to !== 'finish' || booth.active
+  $('online-guide').hidden = standalone || booth.active
   $('leave-label').textContent = to === 'play' ? 'Exit run' : 'Home'
   $('example').hidden = to === 'play'
   $('pace-summary').hidden = to !== 'finish'
@@ -182,7 +188,8 @@ $('toggle').onclick = () => {
 function home() {
   switchScreen('home')
   run = undefined
-  showBest()
+  booth.welcome()
+  if (!booth.active) showBest()
   lesson = replay(sample)
   index = 0
   playing = !reduced.matches
@@ -334,20 +341,24 @@ async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
   clock(limit * 1000, limit)
   banner('ready', 'Get ready', limit + ' seconds per round')
   cue(sound, 'ready')
-  const session = practice ? undefined : await deal(catalog)
+  const session = practice || booth.active ? undefined : await deal(catalog)
   if (screen !== 'play' || generation !== current) return
+  const local = booth.active ? booth.deal() : undefined
   runId = session?.runId
-  bests = session?.bests ?? []
-  const deck = retryDeck ?? session?.deck ?? draw(catalog, recent)
-  if (!retryDeck) recent = [...recent, ...deck].slice(-150)
+  bests = session?.bests ?? local?.bests ?? []
+  const deck = retryDeck ?? session?.deck ?? local?.deck ?? draw(catalog, recent)
+  if (!retryDeck && !booth.active) recent = [...recent, ...deck].slice(-150)
   run = new Run(deck, limit)
   progress()
   if (retryDeck) $('hint').textContent = 'Same ten positions'
-  else if (!practice && !runId) $('hint').textContent = 'Local run · Play White.'
+  else if (!practice && !runId && !booth.active) $('hint').textContent = 'Local run · Play White.'
   delay = window.setTimeout(nextRound, readyMs)
 }
-$('start').onclick = () => start()
-$('again').onclick = () => start(practice ? run!.limit : undefined)
+$('start').onclick = () => (booth.active ? booth.ask() : start())
+$('again').onclick = () => {
+  if (booth.active) home()
+  else void start(practice ? run!.limit : undefined)
+}
 function choosePractice(repeating: boolean) {
   $('retry-title').textContent = repeating ? 'Retry this set' : 'Practice'
   $('practice-info').textContent =
@@ -371,7 +382,7 @@ async function ranking(game: Run, id?: string) {
   const post = $('post')
   post.hidden = true
   post.onclick = null
-  section.hidden = practice || standalone
+  section.hidden = practice || standalone || booth.active
   if (section.hidden) return
   status.textContent = 'Local result · Not ranked'
   if (!id) return
@@ -427,39 +438,16 @@ $('download').onclick = () => {
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
 }
-function finish() {
-  if (!run) return
-  if (quit.open) quit.close('stay')
-  switchScreen('finish')
-  $('again-label').textContent = practice ? 'New practice' : 'New run'
-  void ranking(run, runId)
-  const { limit, score, splits } = run
-  const record = !practice && saveBest(limit, score)
-  const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
-  const perfect = solved === splits.length
-  $('finish').classList.toggle('perfect', perfect)
-  $('finish').classList.toggle('personal', record)
-  $('summary').textContent = practice
-    ? 'Practice'
-    : record
-      ? 'Personal best!'
-      : perfect
-        ? 'Perfect run!'
-        : 'Run complete'
-  $('points').textContent = number(score)
-  const kings = perfect ? '<b>10/10 kings</b>' : solved + '/10 kings'
-  $('stats').innerHTML = `${kings} · ${limit}s per round · ${seconds(totalTime)} played`
+function splitLabel(s: Split, fastest?: number) {
+  if (s.outcome === 'capture') return s.elapsed === fastest ? 'Best' : ''
+  return s.outcome === 'timeout' ? 'Time up' : 'Miss'
+}
+function showSplits(splits: Split[], fastest?: number) {
   $('splits').innerHTML = splits
     .map((s, i) => {
-      const label =
-        s.outcome === 'capture'
-          ? s.elapsed === fastest
-            ? 'Best'
-            : ''
-          : s.outcome === 'timeout'
-            ? 'Time up'
-            : 'Miss'
-      return `<button class="row" data-outcome="${s.outcome}" aria-label="Review round ${i + 1}, ${s.outcome}, ${seconds(s.elapsed)}, ${s.points} points"><span>${pad(i + 1)} ${label ? `<small>${label}</small>` : ''}</span><span>${seconds(s.elapsed)}</span><span>${number(s.points)}</span><span>${icon('play')}</span></button>`
+      const label = splitLabel(s, fastest)
+      const badge = label ? `<small>${label}</small>` : ''
+      return `<button class="row" data-outcome="${s.outcome}" aria-label="Review round ${i + 1}, ${s.outcome}, ${seconds(s.elapsed)}, ${s.points} points"><span>${pad(i + 1)} ${badge}</span><span>${seconds(s.elapsed)}</span><span>${number(s.points)}</span><span>${icon('play')}</span></button>`
     })
     .join('')
   ;[...$('splits').querySelectorAll('button')].forEach(
@@ -476,12 +464,42 @@ function finish() {
           })
       }),
   )
+}
+function summary(record: boolean, perfect: boolean) {
+  if (practice) return 'Practice'
+  if (record) return 'Personal best!'
+  return perfect ? 'Perfect run!' : 'Run complete'
+}
+function finish() {
+  if (!run) return
+  if (quit.open) quit.close('stay')
+  switchScreen('finish')
+  $('again-label').textContent = practice ? 'New practice' : 'New run'
+  if (booth.active) $('again-label').textContent = 'Next player'
+  void ranking(run, runId)
+  const { limit, score, splits } = run
+  const record = !practice && !booth.active && saveBest(limit, score)
+  const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
+  const perfect = solved === splits.length
+  $('finish').classList.toggle('perfect', perfect)
+  $('finish').classList.toggle('personal', record)
+  $('summary').textContent = summary(record, perfect)
+  $('points').textContent = number(score)
+  const kings = perfect ? '<b>10/10 kings</b>' : solved + '/10 kings'
+  $('stats').innerHTML = `${kings} · ${limit}s per round · ${seconds(totalTime)} played`
+  showSplits(splits, fastest)
   $('pace-summary').innerHTML =
     '<b>Captures by time</b>' +
     thresholds.map((t) => `<span>Under ${t.seconds}s <b>${t.count}/10</b></span>`).join('')
+  if (booth.active) {
+    const result = booth.finish(run)
+    bests = result.bests
+    markRecords(splits, bests, result.player)
+  }
   const missed = splits.findIndex((s) => s.outcome !== 'capture')
   inspect(missed < 0 ? 9 : missed)
   $('again').focus({ preventScroll: true })
-  cue(sound, record ? 'personal' : perfect ? 'perfect' : 'finish')
+  const ending = perfect ? 'perfect' : 'finish'
+  cue(sound, record ? 'personal' : ending)
 }
 home()
