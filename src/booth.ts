@@ -1,4 +1,5 @@
 import './booth.css'
+import { Spectator } from './spectator.ts'
 import { BoothStore, type BoothEntry } from './booth-store.ts'
 import type { Run } from './run.ts'
 import { publicName } from './standings.ts'
@@ -34,6 +35,7 @@ const quit = $<HTMLDialogElement>('quit')
 const guide = $<HTMLDialogElement>('guide')
 
 export class Booth {
+  private readonly display = new Spectator()
   private readonly data: BoothStore
   private readonly home: () => void
   private enabled = false
@@ -46,8 +48,21 @@ export class Booth {
   constructor(catalog: readonly string[], home: () => void, start: () => void) {
     this.data = new BoothStore(catalog, browserStorage())
     this.home = home
-    $('booth').onclick = () => settings.showModal()
-    $('booth-enable').onclick = () => this.switch(true)
+    $('booth').onclick = () => {
+      $('display-error').textContent = ''
+      $('booth-enable').hidden = this.enabled && !this.display.active
+      settings.showModal()
+    }
+    $('booth-enable').onclick = () => {
+      this.display.close()
+      this.switch(true)
+    }
+    $('booth-display').onclick = () => {
+      if (this.display.open()) this.switch(true)
+      else
+        $('display-error').textContent =
+          'The second window was blocked. Allow pop-ups for this page or play on one screen.'
+    }
     $('booth-disable').onclick = () => this.switch(false)
     $('booth-form').onsubmit = (event) => {
       event.preventDefault()
@@ -86,6 +101,7 @@ export class Booth {
 
   private switch(on: boolean) {
     settings.close()
+    if (!on) this.display.close()
     this.enabled = on
     document.body.toggleAttribute('data-booth', on)
     $('booth-label').textContent = on ? 'Booth on' : 'Booth mode'
@@ -108,7 +124,9 @@ export class Booth {
 
   private refresh() {
     this.day = new Date().toDateString()
-    standings(this.data.top())
+    const top = this.data.top()
+    standings(top)
+    this.display.update(top, this.player)
   }
 
   ask() {
@@ -121,6 +139,7 @@ export class Booth {
   }
 
   deal() {
+    this.refresh()
     const deck = this.data.deal()
     return { deck, bests: this.data.bests(deck) }
   }

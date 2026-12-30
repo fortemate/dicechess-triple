@@ -10,6 +10,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     // The standalone HTML deliberately embeds the entire engine and catalog.
-    chunkSizeWarningLimit: 850,
+    chunkSizeWarningLimit: 875,
   },
 })
