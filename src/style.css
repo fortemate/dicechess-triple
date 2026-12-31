@@ -831,8 +831,8 @@ body[data-screen='play'] {
   font-weight: 800;
   margin-top: 4cqw;
 }
-#play.practice #hint:after {
-  content: ' • Practice';
+#play.retrying #hint:after {
+  content: ' • Local retry';
   font-size: 0.8em;
   color: var(--muted, #584a8c);
 }
@@ -1063,7 +1063,7 @@ dialog b {
 .row[data-outcome='capture'] small {
   color: var(--success, #176442);
 }
-body[data-screen='finish'] {
+body:is([data-screen='finish'], [data-screen='practice-finish']) {
   --edge: min(44vw, max(300px, calc(80svh - 118px)), 638px);
 }
 @media (min-width: 761px) and (min-height: 741px) and (max-height: 900px) {
@@ -1264,7 +1264,7 @@ body[data-screen='finish'] {
   #hint {
     font-size: 4cqw;
   }
-  body[data-screen='finish'] {
+  body:is([data-screen='finish'], [data-screen='practice-finish']) {
     --edge: min(90vw, 420px);
   }
   body[data-screen='finish'] main {

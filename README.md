@@ -6,7 +6,7 @@ Triple Rush is independent of [Dice Chess Blitz](https://blitz.fortemate.com/). 
 
 ## Play
 
-**Play** starts a competition run of ten rounds with **10 seconds per round**. **Practice** deals ten fresh puzzles at 5, 10 or 15 seconds per round. Practice and retries stay local and leave all records untouched.
+**Play** starts a competition run of ten rounds with **10 seconds per round**. **Practice** lets you solve at your own pace, with no deadline or score.
 
 Each of the ten boards has a new roll and a fresh clock. Take the black king with White in exactly three moves. Tap a piece and a target, drag, or use arrow keys and Enter. Matching dice can move one piece multiple times. Any legal winning sequence counts.
 
@@ -17,6 +17,17 @@ The first run opens with three queens, bishops or rooks on the dice. All ten rou
 ## Learn the first capture
 
 Watch the welcome screen or choose **How to play → Try three moves without a timer**. The first example shows how three matching dice let the same rook move three times. Select the indicated rook and destination, drag it or follow the guided keyboard focus with Enter. The example uses its own board and does not reserve puzzles, start the clock or change any records. Press Escape or Play to leave at any time. An idle example resets after 30 seconds.
+
+## Practice
+
+Choose **Practice** to start with a random puzzle from the easiest band. Each set of ten gets progressively harder. Choose **Next puzzle** when you’re ready, even if you haven’t solved the current one. After the tenth puzzle, a fresh wave starts. Continue for as long as you like.
+
+- **Undo** takes back one move and restores its die. You can step all the way back to the start.
+- **Hint** draws an arrow for one winning move from your current board. If you have already lost the chance to win, undo a move and try again. Tap Hint again to hide the arrow.
+- **Solution** shows one complete capture from the opening. Pause or step through the moves, then choose **Try yourself** to replay the same puzzle. With reduced motion enabled, playback waits for you to start it.
+- **Finish** opens a recap of every puzzle. Select a row to replay your capture or see a solution. The report separates independent solves, solves with hints, viewed solutions and skipped puzzles. Solving after a demonstration stays in the viewed group.
+
+Time is shown only after a solve or in the recap. The clock pauses while a hint or demonstration is visible and while the tab is hidden. Average and best times include solves with or without hints and exclude viewed or skipped puzzles. Practice is local, works offline and leaves all records untouched.
 
 ## Booth mode
 
@@ -61,9 +72,9 @@ Posting shares the chosen nickname, best score, kings captured and posting time.
 The report includes the actual time of each attempt, the total time spent playing, and successful captures before each applicable deadline. At 15 seconds, the report also shows which captures fit inside 5 and 10 seconds. That comparison describes the run just played. It cannot predict how someone might play under a shorter clock.
 
 - Select a round to watch your winning line or a solution for a missed puzzle.
-- **New run** starts another competition. **New practice** keeps the selected practice clock. Only fresh 10-second Play runs update the personal best on this device.
-- **Retry set** repeats the same boards in order with any of the three clocks. Practice never changes a personal best.
-- **Save CSV** exports one row per round on this device. Puzzle numbers are local catalog indices. Compare fresh runs separately from practice to avoid measuring memorization.
+- **New run** starts another competition. Only fresh 10-second Play runs update the personal best on this device.
+- **Retry set** repeats the same boards in order with a 5, 10 or 15 second clock. Timed retries stay local and leave all records untouched.
+- **Save CSV** exports one row per round on this device. Puzzle numbers are local catalog indices. Timed retries keep the existing `practice` label in CSV files for compatibility.
 
 ## Run locally
 

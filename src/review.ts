@@ -1,15 +1,22 @@
 import { blackKingSquare, position, step, type Position } from './rules.ts'
 
-// A short depth-first walk is enough. Never reveal a solution during a live run.
-export function solution(pos: Position) {
+// Walk only the remaining legal branches. The king stays put throughout White's turn.
+export function continuation(pos: Position) {
   const target = blackKingSquare(pos.dfen)
-  for (const [a, second] of Object.entries(pos.moves)) {
-    for (const [b, third] of Object.entries(second)) {
-      const c = Object.keys(third).find((move) => move.slice(2, 4) === target)
-      if (c) return [a, b, c]
+  function find(moves: Position['moves']): string[] | undefined {
+    for (const [move, next] of Object.entries(moves)) {
+      if (move.slice(2, 4) === target) return [move]
+      const rest = find(next)
+      if (rest) return [move, ...rest]
     }
   }
-  throw new Error('Missing three-move capture')
+  return find(pos.moves)
+}
+
+export function solution(pos: Position) {
+  const path = continuation(pos)
+  if (path?.length !== 3) throw new Error('Missing three-move capture')
+  return path
 }
 
 export const sample = '2b5/pr4rp/3p4/2b2n1k/2P5/8/P2PP2P/1R2K3 w - - 0 1 RRR'

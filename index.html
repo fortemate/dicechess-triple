@@ -39,7 +39,7 @@
           <span>Save CSV</span>
         </button>
         <button id="leave" class="tool" hidden>
-          <span data-icon="close"></span><span id="leave-label">Exit run</span>
+          <span id="leave-icon" data-icon="close"></span><span id="leave-label">Exit run</span>
         </button>
         <button
           id="booth"
@@ -127,6 +127,55 @@
           <div class="bar"><div id="remaining"></div></div>
           <div id="tray"></div>
           <output id="hint"></output>
+        </section>
+
+        <section id="practice-panel" hidden aria-labelledby="practice-title">
+          <div id="practice-head">
+            <div class="practice-intro">
+              <h2 id="practice-title">Practice <span id="practice-number">01</span></h2>
+              <span id="practice-mode">No time limit</span>
+            </div>
+            <div id="practice-tray"></div>
+            <output id="practice-status" aria-live="polite"></output>
+          </div>
+          <div id="practice-actions">
+            <div id="practice-tools">
+              <button id="undo" class="tool"><span data-icon="undo"></span>Undo</button>
+              <button id="practice-hint" class="tool" aria-pressed="false">
+                <span data-icon="bulb"></span>Hint
+              </button>
+              <button id="solution" class="tool"><span data-icon="eye"></span>Solution</button>
+            </div>
+            <div id="solution-tools" hidden>
+              <button id="pause-solution" class="tool circle"></button>
+              <button id="step-solution" class="tool">
+                <span data-icon="step"></span><span id="step-label">Step</span>
+              </button>
+              <button id="try-yourself" class="tool">
+                <span data-icon="retry"></span>Try yourself
+              </button>
+            </div>
+            <div id="practice-line" hidden></div>
+            <button id="practice-next" class="primary">
+              Next puzzle<span data-icon="arrow"></span>
+            </button>
+          </div>
+        </section>
+
+        <section id="practice-finish" hidden aria-labelledby="practice-summary">
+          <h2 id="practice-summary">Practice recap</h2>
+          <div id="practice-stats"></div>
+          <div class="sheet">
+            <div class="row cap">
+              <span>Puzzle</span><span>Time</span><span>Result</span><span></span>
+            </div>
+            <div id="practice-list">
+              <fieldset id="practice-results" aria-label="Choose a puzzle to review"></fieldset>
+            </div>
+          </div>
+          <button id="new-practice" class="primary">
+            <span data-icon="practice"></span>New practice
+          </button>
         </section>
 
         <section id="finish" hidden>
@@ -249,8 +298,12 @@
         <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server. The
         crown shows the fastest posted time for this puzzle when your run started. Choose
         <b>Post score</b> to publish your best score and any puzzle records under your nickname.
-        Offline runs count toward your local best. <b>Practice</b> and retries stay on your device
-        and never affect records.
+        Offline runs count toward your local best.
+      </p>
+      <p id="practice-guide">
+        <b>Practice</b> gives you unlimited time. Undo moves, ask for a hint or watch a solution.
+        Choose Finish to review your puzzles. Practice and timed retries stay on your device and
+        never affect records.
       </p>
       <small
         >Arrow keys move the cursor. Enter selects. Esc clears the selection. You can also drag a
@@ -268,7 +321,10 @@
         <button class="tool circle" aria-label="Close"><span data-icon="close"></span></button>
       </form>
       <h2 id="retry-title">Retry this set</h2>
-      <p id="practice-info"></p>
+      <p>
+        Same ten puzzles, same order. This timed retry stays on your device and won’t change your
+        records.
+      </p>
       <div class="choose">
         <span id="retry-label">Time per round</span>
         <fieldset id="retry-paces" aria-labelledby="retry-label">
@@ -277,7 +333,7 @@
           <button data-pace="15">15s</button>
         </fieldset>
       </div>
-      <button class="primary" id="retry-start"><span data-icon="play"></span>Start practice</button>
+      <button class="primary" id="retry-start"><span data-icon="play"></span>Start retry</button>
     </dialog>
     <dialog id="quit" aria-labelledby="exit-title">
       <h2 id="exit-title">End this run?</h2>
