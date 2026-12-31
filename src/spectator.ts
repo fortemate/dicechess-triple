@@ -1,3 +1,4 @@
+import { setupFullscreen } from './fullscreen.ts'
 import { icon } from './art.ts'
 import type { BoothEntry as Entry } from './booth-store.ts'
 import { standalone } from './online.ts'
@@ -73,23 +74,7 @@ function setup(doc: Document) {
     copy.prepend(canvas)
   }
   mast.prepend(copy, document.querySelector('h1')!.cloneNode(true))
-  const button = doc.querySelector('button')!
-  button.innerHTML = icon('expand')
-  button.hidden = !doc.fullscreenEnabled
-  button.onclick = async () => {
-    try {
-      if (doc.fullscreenElement) await doc.exitFullscreen()
-      else await doc.documentElement.requestFullscreen()
-    } catch {
-      button.title = 'Use your browser’s fullscreen control'
-    }
-  }
-  doc.onfullscreenchange = () => {
-    button.setAttribute(
-      'aria-label',
-      doc.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen',
-    )
-  }
+  setupFullscreen(doc.querySelector('button')!)
 }
 
 function standings(doc: Document, top: readonly Entry[]) {

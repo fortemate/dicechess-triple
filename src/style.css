@@ -1292,6 +1292,20 @@ body:is([data-screen='finish'], [data-screen='practice-finish']) {
     font-size: 15px;
   }
 }
+@media (max-width: 404px) {
+  header:has(#download:not([hidden])) {
+    width: 93%;
+    .brand {
+      font-size: min(18px, 5vw);
+    }
+    nav {
+      gap: 7px;
+    }
+    #leave-icon {
+      display: none;
+    }
+  }
+}
 @media (max-width: 355px) {
   #leave [data-icon] {
     display: none;

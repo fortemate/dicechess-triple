@@ -1,3 +1,4 @@
+import { setupFullscreen } from './fullscreen.ts'
 import './style.css'
 import { Practice } from './practice.ts'
 import { practicePanel, practiceSummary, solutionPanel } from './practice-view.ts'
@@ -68,6 +69,7 @@ const retry = $<HTMLDialogElement>('retry')
 for (const el of document.querySelectorAll<HTMLElement>('[data-icon]'))
   el.innerHTML = icon(el.dataset.icon!)
 document.querySelector('h1')!.insertAdjacentHTML('beforeend', spark + spark)
+setupFullscreen($<HTMLButtonElement>('fullscreen'))
 const soundIcon = () =>
   setIcon('audio', sound ? 'Mute sound' : 'Enable sound', sound ? 'sound' : 'mute')
 soundIcon()
