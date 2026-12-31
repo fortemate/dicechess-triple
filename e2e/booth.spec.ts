@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { keepVisitActive, opening, pauseClock, playLine, ready } from './play.ts'
+import { keepVisitActive, loadFullStandings, opening, pauseClock, playLine, ready } from './play.ts'
 import { position } from '../src/rules.ts'
 import { solution } from '../src/review.ts'
 
@@ -17,6 +17,41 @@ async function guest(page: Page, name = '') {
   await page.locator('#booth-go').click()
   await ready(page, 1)
 }
+
+test('the phone invitation fits beside a full booth board without adding a control', async ({
+  page,
+}) => {
+  await loadFullStandings(page)
+  const invite = page.locator('.phone-invite')
+  await expect(invite).toBeHidden()
+  await station(page)
+  await expect(page.locator('#booth-top li')).toHaveCount(5)
+  await expect(invite.locator('strong')).toHaveText('Play on your phone')
+  await expect(invite.locator('small')).toHaveText('rush.fortemate.com')
+  await expect(invite.locator('a, button, [tabindex]')).toHaveCount(0)
+  const code = invite.locator('img')
+  await expect(code).toHaveAttribute('src', /^data:image\/svg\+xml/)
+  for (const [width, height, colorScheme] of [
+    [1280, 720, 'light'],
+    [1920, 1080, 'dark'],
+    [1024, 768, 'light'],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ colorScheme })
+    await code.evaluate((img: HTMLImageElement) => img.decode())
+    await expect(invite).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('#start')).toBeInViewport({ ratio: 1 })
+    const board = (await page.locator('.frame').boundingBox())!
+    const box = (await code.boundingBox())!
+    expect(box.x).toBeGreaterThan(board.x + board.width)
+    expect(box.width).toBeGreaterThanOrEqual(100)
+    expect(box.height).toBeCloseTo(box.width, 0)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(invite).toBeHidden()
+  await expect(page.locator('#booth-standings')).toBeInViewport({ ratio: 1 })
+})
+
 test('visitors on one station get fresh sets and a daily board without a global profile', async ({
   page,
 }) => {
@@ -29,12 +64,14 @@ test('visitors on one station get fresh sets and a daily board without a global 
   if (test.info().project.name === 'desktop') await page.context().setOffline(true)
   else await page.route('**/api/**', (route) => route.abort())
   await station(page)
+  const invite = page.locator('.phone-invite')
   await page.locator('#start').click()
   await page.locator('#booth-name').fill('!oops')
   await page.locator('#booth-go').click()
   await expect(page.locator('#booth-error')).not.toBeEmpty()
   await page.locator('#booth-name').fill('White Knight')
   await page.locator('#booth-go').click()
+  await expect(invite).toBeHidden()
   const seen = new Set<string>()
   for (let i = 1; i <= 10; i++) {
     await ready(page, i)
@@ -78,6 +115,7 @@ test('visitors on one station get fresh sets and a daily board without a global 
   await expect(page.locator('#practice')).toBeVisible()
   await expect(page.locator('#scores')).toBeVisible()
   await expect(page.locator('#booth-standings')).toBeHidden()
+  await expect(invite).toBeHidden()
   await expect(page.locator('#origin')).toBeVisible()
   expect(await page.evaluate(() => localStorage.getItem('fortemate.triple.player'))).toBeNull()
   expect(calls).toEqual([])

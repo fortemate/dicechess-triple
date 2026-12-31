@@ -1,6 +1,24 @@
 import { expect, type Page } from '@playwright/test'
 import { squares } from '../src/rules.ts'
 
+export async function loadFullStandings(page: Page) {
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'fortemate.triple.booth.1',
+      JSON.stringify({
+        day: new Date().toDateString(),
+        rows: Array.from({ length: 5 }, (_, i) => ({
+          name: 'Visitor ' + i,
+          score: 40000 - i,
+          kings: 8,
+        })),
+      }),
+    ),
+  )
+  await page.reload()
+}
+
 export async function pauseClock(page: Page) {
   await page.clock.install({ time: new Date(2027, 0, 1, 13) })
   await page.clock.pauseAt(new Date(2027, 0, 1, 13, 1))
