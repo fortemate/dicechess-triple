@@ -260,7 +260,10 @@
           autocapitalize="off"
           aria-describedby="booth-note booth-error"
         />
-        <small id="booth-note">Visible at this booth today. Leave blank for a guest name.</small>
+        <small id="booth-note">
+          Visible at this booth today. Leave blank for a guest name. Start within
+          <b id="entry-seconds">30</b>s.
+        </small>
         <output id="booth-error" for="booth-name"></output>
         <button id="booth-go" class="primary"><span data-icon="play"></span>Start run</button>
       </form>
@@ -292,7 +295,8 @@
       </p>
       <p id="booth-guide" hidden>
         Each visitor gets a fresh set. Your best score for this nickname and your fastest captures
-        stay on this station today. The next visitor can start 10 seconds after the results appear.
+        stay on this station today. The booth resets after 10 idle seconds on the results screen or
+        3 minutes after you press Play, whichever comes first.
       </p>
       <p id="online-guide">
         <b>Play</b> uses a 10-second clock. Online, we check your moves and times on the server. The

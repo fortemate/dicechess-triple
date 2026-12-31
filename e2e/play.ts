@@ -1,6 +1,22 @@
 import { expect, type Page } from '@playwright/test'
 import { squares } from '../src/rules.ts'
 
+export async function pauseClock(page: Page) {
+  await page.clock.install({ time: new Date(2027, 0, 1, 13) })
+  await page.clock.pauseAt(new Date(2027, 0, 1, 13, 1))
+}
+
+// Keep interacting before each idle timeout and stop four seconds before handoff.
+export async function keepVisitActive(page: Page, start: number, interact: () => Promise<void>) {
+  const left = () => page.evaluate((end) => end - Date.now(), start + 180_000)
+  while ((await left()) > 12000) {
+    await page.clock.fastForward(8000)
+    await interact()
+  }
+  await page.clock.fastForward((await left()) - 4000)
+  await interact()
+}
+
 // Reconstruct the puzzle from the visible pieces and dice, without reading the deck.
 export async function opening(page: Page) {
   const tiles = await page

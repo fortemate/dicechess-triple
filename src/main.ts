@@ -369,8 +369,7 @@ function progress() {
 }
 function nextRound() {
   // Don't reveal unseen boards while the tab is hidden. An open round still expires.
-  if (!run || screen !== 'play') return
-  if (run.done) return finish()
+  if (!run || screen !== 'play' || (booth.active && booth.expireVisit())) return
   frame = requestAnimationFrame(() => {
     if (!run) return
     if (quit.open || document.hidden) {
@@ -389,7 +388,9 @@ function nextRound() {
   })
 }
 function endRound(uci?: string) {
-  if (!run) return
+  if (!run || (booth.active && booth.expireVisit())) return
+  // Handoff can cancel the final animation. Save the completed set before it starts.
+  const visit = run.done && booth.active ? booth.record(run) : undefined
   cancelAnimationFrame(frame)
   cleanDrag()
   selected = ''
@@ -397,7 +398,7 @@ function endRound(uci?: string) {
   progress()
   updateBoard(uci)
   cue(sound, roundFeedback(run.splits, bests[run.splits.length - 1]))
-  delay = window.setTimeout(nextRound, feedbackMs)
+  delay = window.setTimeout(run.done ? () => finish(visit) : nextRound, feedbackMs)
 }
 async function start(retryDeck?: readonly string[]) {
   const current = ++generation
@@ -619,8 +620,8 @@ function summary(record: boolean, perfect: boolean) {
   if (record) return 'Personal best!'
   return perfect ? 'Perfect run!' : 'Run complete'
 }
-function finish() {
-  if (!run) return
+function finish(visit?: ReturnType<Booth['record']>) {
+  if (!run || (booth.active && booth.expireVisit())) return
   if (quit.open) quit.close('stay')
   switchScreen('finish')
   $('again-label').textContent = booth.active ? 'Next player' : 'New run'
@@ -639,8 +640,8 @@ function finish() {
   $('pace-summary').innerHTML =
     '<b>Captures by time</b>' +
     thresholds.map((t) => `<span>Under ${t.seconds}s <b>${t.count}/10</b></span>`).join('')
-  if (booth.active) {
-    const result = booth.finish(run)
+  if (visit) {
+    const result = booth.showResults(visit)
     bests = result.bests
     markRecords(splits, bests, result.player)
   }

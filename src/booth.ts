@@ -33,6 +33,9 @@ const entry = $<HTMLDialogElement>('booth-entry')
 const field = $<HTMLInputElement>('booth-name')
 const quit = $<HTMLDialogElement>('quit')
 const guide = $<HTMLDialogElement>('guide')
+const visitMs = 180_000
+// Leave room for ten full clocks, their transitions and the results.
+const entryMs = 45_000
 
 export class Booth {
   private readonly display = new Spectator()
@@ -44,6 +47,8 @@ export class Booth {
   private day = ''
   private until = 0
   private hiddenUntil = 0
+  private visitStarted = Infinity
+  private handoffTimer = 0
 
   constructor(catalog: readonly string[], home: () => void, start: () => void) {
     this.data = new BoothStore(catalog, browserStorage())
@@ -66,7 +71,7 @@ export class Booth {
     $('booth-disable').onclick = () => this.switch(false)
     $('booth-form').onsubmit = (event) => {
       event.preventDefault()
-      if (!this.enabled || !entry.open) return
+      if (!this.enabled || !entry.open || this.expireVisit()) return
       const name = publicName(field.value)
       if (field.value.trim() && !name) {
         $('booth-error').textContent =
@@ -76,10 +81,13 @@ export class Booth {
       }
       this.player = name || this.data.guest()
       entry.close()
+      this.scheduleHandoff()
       start()
     }
     entry.onclose = () => {
+      if (entry.open) return
       field.value = ''
+      if (!this.player) this.clearVisit()
     }
     document.addEventListener('visibilitychange', () => {
       if (!this.enabled) return
@@ -90,7 +98,7 @@ export class Booth {
         this.hiddenUntil = 0
       }
     })
-    for (const event of ['click', 'pointerdown', 'keydown', 'input', 'wheel', 'pointermove']) {
+    for (const event of ['click', 'pointerdown', 'keydown', 'input', 'wheel']) {
       document.addEventListener(event, () => this.activity(), { passive: true })
     }
   }
@@ -117,6 +125,7 @@ export class Booth {
   }
 
   welcome() {
+    this.clearVisit()
     this.hiddenUntil = 0
     this.player = ''
     if (this.enabled) this.refresh()
@@ -130,12 +139,45 @@ export class Booth {
   }
 
   ask() {
+    this.visitStarted = Date.now()
     field.value = ''
     field.placeholder = this.data.guest()
     $('booth-error').textContent = ''
     entry.showModal()
+    this.scheduleHandoff()
     $('booth-go').focus()
     this.activity()
+    this.showCountdown('entry-seconds')
+  }
+
+  private get deadline() {
+    return this.visitStarted + (entry.open ? entryMs : visitMs)
+  }
+
+  // Only Play and a successful nickname submission arm this timer. Activity
+  // can extend the idle countdown but never move the original visit deadline.
+  private scheduleHandoff() {
+    clearTimeout(this.handoffTimer)
+    this.handoffTimer = window.setTimeout(() => this.handoff(), this.deadline - Date.now())
+  }
+
+  private clearVisit() {
+    clearTimeout(this.handoffTimer)
+    this.visitStarted = Infinity
+  }
+
+  private handoff() {
+    entry.close()
+    quit.close('stay')
+    this.home()
+    $('start').focus({ preventScroll: true })
+  }
+
+  // A suspended page can resume input or a round before timers have fired.
+  expireVisit() {
+    if (Date.now() < this.deadline) return false
+    this.handoff()
+    return true
   }
 
   deal() {
@@ -144,21 +186,29 @@ export class Booth {
     return { deck, bests: this.data.bests(deck) }
   }
 
-  finish(run: Run) {
-    const result = this.data.finish(this.player, run.splits)
+  record(run: Run) {
+    return this.data.finish(this.player, run.splits)
+  }
+
+  showResults(result: ReturnType<BoothStore['finish']>) {
     const bar = $('booth-result')
     bar.hidden = false
     bar.querySelector('bdi')!.textContent = this.player
     bar.querySelector('strong')!.textContent = result.rank ? '#' + result.rank + ' today' : ''
     this.refresh()
-    $('booth-seconds').textContent = '10'
     this.activity()
+    this.showCountdown('booth-seconds')
     return { bests: result.bests, player: this.player }
   }
 
   private activity() {
     if (!this.enabled) return
-    this.until = Date.now() + this.idleLimit()
+    this.until = Math.min(Date.now() + this.idleLimit(), this.deadline)
+  }
+
+  private showCountdown(id: 'entry-seconds' | 'booth-seconds') {
+    const seconds = String(Math.max(0, Math.ceil((this.until - Date.now()) / 1000)))
+    if ($(id).textContent !== seconds) $(id).textContent = seconds
   }
 
   private idleLimit() {
@@ -168,6 +218,7 @@ export class Booth {
   }
 
   private tick() {
+    if (this.expireVisit()) return
     const now = new Date()
     if (this.day !== now.toDateString()) {
       $('booth-result').querySelector('strong')!.textContent = ''
@@ -178,14 +229,16 @@ export class Booth {
       this.home()
       return
     }
-    const left = Math.ceil((this.until - now.getTime()) / 1000)
+    const idle = now.getTime() >= this.until
     if (document.body.dataset.screen === 'finish') {
-      if (left <= 0) this.home()
-      else if ($('booth-seconds').textContent !== String(left))
-        $('booth-seconds').textContent = String(left)
+      if (idle) this.home()
+      else this.showCountdown('booth-seconds')
       return
     }
-    if (left > 0) return
+    if (!idle) {
+      if (entry.open) this.showCountdown('entry-seconds')
+      return
+    }
     if (quit.open) quit.close('end')
     if (settings.open || entry.open || guide.open) {
       settings.close()
