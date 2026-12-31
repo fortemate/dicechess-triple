@@ -8,6 +8,6 @@
 - Run a focused Node test such as `node --test tests/catalog.test.ts`. Rebuild before
   browser tests, for example `npm run build && npm run test:e2e -- e2e/booth.spec.ts`.
   Playwright uses the built site on port 5276 in desktop Chromium and touch WebKit.
-- For server changes run `npm run build:cloudflare && npm run test:worker`.
+- For server changes use `npm run check` to build the site before packaging the Worker.
   Keep private inputs and production services out of test fixtures. For extended
   station checks follow BOOTH-TESTING.md.
