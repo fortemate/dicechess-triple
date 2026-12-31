@@ -1,3 +1,4 @@
+import { preview } from 'vite'
 import { expect, test, type Page } from '@playwright/test'
 import { solution } from '../src/review.ts'
 import { position } from '../src/rules.ts'
@@ -84,39 +85,62 @@ test('win all ten rounds and retry the same set', async ({ page, hasTouch }) => 
 test('a live puzzle improvement stays provisional and never carries over to practice', async ({
   page,
 }) => {
-  const calls = apiRequests(page)
-  await page.route('**/api/start', (route) =>
-    route.fulfill({
-      json: {
-        runId: '00000000-0000-4000-8000-000000000001',
-        deck: Array.from({ length: 10 }, (_, i) => i * 400),
-        bests: [{ name: 'Ace', ms: 9812 }, ...Array(9).fill(null)],
+  // WebKit can bypass page.route after a service worker takes control.
+  // Serve the fixture over HTTP and verify that the controlled page reaches it.
+  const calls: string[] = []
+  const server = await preview({
+    configFile: false,
+    preview: { host: '127.0.0.1', port: 0 },
+    plugins: [
+      {
+        name: 'puzzle-record-fixture',
+        configurePreviewServer({ middlewares }) {
+          middlewares.use('/api', (req, res) => {
+            calls.push(req.method + ' ' + req.url)
+            if (req.url !== '/start') return res.writeHead(404).end()
+            res.setHeader('Content-Type', 'application/json')
+            res.end(
+              JSON.stringify({
+                runId: '00000000-0000-4000-8000-000000000001',
+                deck: Array.from({ length: 10 }, (_, i) => i * 400),
+                bests: [{ name: 'Ace', ms: 9812 }, ...Array(9).fill(null)],
+              }),
+            )
+          })
+        },
       },
-    }),
-  )
-  await page.locator('#audio').click()
-  await page.reload()
-  await expect(page.locator('#audio')).toHaveAccessibleName('Enable sound')
-  await page.locator('#start').click()
-  await ready(page, 1)
-  await expect(page.locator('#target')).toHaveText('9.812s')
-  await page.clock.fastForward(1450)
-  await playLine(page, solution(position(await opening(page))))
-  await expect(page.locator('#flash')).toHaveAttribute('data-effect', 'record')
-  await expect(page.locator('#flash')).toContainText('faster!')
-  await expect(page.locator('#flash .crown')).toBeVisible()
-  await expect(page.locator('#flash .confetti')).toHaveCount(0) // Reduced motion.
-  await page.clock.fastForward(1200)
-  await ready(page, 2)
-  await expect(page.locator('#target')).toBeHidden()
-  await page.locator('#leave').click()
-  await page.locator('#quit [value="end"]').click()
-  await page.locator('#practice').click()
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'practice')
-  await expect(page.locator('#target')).toBeHidden()
-  await page.locator('#audio').click()
-  await expect(page.locator('#audio')).toHaveAccessibleName('Mute sound')
-  expect(calls).toHaveLength(1)
+    ],
+  })
+  try {
+    await page.goto(server.resolvedUrls!.local[0])
+    await expect(page.locator('#offline-status')).toHaveText('Ready to play offline.')
+    await page.locator('#audio').click()
+    await page.reload()
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+    await expect(page.locator('#audio')).toHaveAccessibleName('Enable sound')
+    await page.locator('#start').click()
+    await ready(page, 1)
+    await expect(page.locator('#target')).toHaveText('9.812s')
+    await page.clock.fastForward(1450)
+    await playLine(page, solution(position(await opening(page))))
+    await expect(page.locator('#flash')).toHaveAttribute('data-effect', 'record')
+    await expect(page.locator('#flash')).toContainText('faster!')
+    await expect(page.locator('#flash .crown')).toBeVisible()
+    await expect(page.locator('#flash .confetti')).toHaveCount(0) // Reduced motion.
+    await page.clock.fastForward(1200)
+    await ready(page, 2)
+    await expect(page.locator('#target')).toBeHidden()
+    await page.locator('#leave').click()
+    await page.locator('#quit [value="end"]').click()
+    await page.locator('#practice').click()
+    await expect(page.locator('body')).toHaveAttribute('data-screen', 'practice')
+    await expect(page.locator('#target')).toBeHidden()
+    await page.locator('#audio').click()
+    await expect(page.locator('#audio')).toHaveAccessibleName('Mute sound')
+    expect(calls).toEqual(['POST /start'])
+  } finally {
+    await server.close()
+  }
 })
 
 test('a timed retry stays local and New run returns to ten-second competition', async ({

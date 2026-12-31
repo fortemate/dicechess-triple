@@ -20,6 +20,14 @@ Select **Enter fullscreen** beside the sound button to expand the entire game. U
 
 Watch the welcome screen or choose **How to play → Try three moves without a timer**. The first example shows how three matching dice let the same rook move three times. Select the indicated rook and destination, drag it or follow the guided keyboard focus with Enter. The example uses its own board and does not reserve puzzles, start the clock or change any records. Press Escape or Play to leave at any time. An idle example resets after 30 seconds.
 
+## Install and play offline
+
+Open [Triple Rush](https://rush.fortemate.com/) and choose **How to play → Install & play offline**. Use **Install Triple Rush** where offered or your browser’s install menu. In Safari on iPhone, choose **Share → Add to Home Screen**. Open the installed app online once and check for **Ready to play offline** before disconnecting. On iPhone, the installed app can have a separate profile, preferences and local best. Keep your original Safari profile to manage its posted scores.
+
+Play and Practice work offline. Only online runs can be verified and posted. No profile keys or scores are copied between sites. The hosted app caches only its versioned game files. An update waits for open games to close and never reloads a live round. Browser storage can be cleared or evicted. For an event without a connection, keep a copy of the [standalone HTML](https://rush.fortemate.com/Triple-Rush.html).
+
+The portable HTML and the embedded itch.io edition do not register a service worker. The installation guide stays out of Booth mode. Run `node scripts/icons.mjs` to regenerate the app icons from the title stopwatch with Chrome installed.
+
 ## Practice
 
 Choose **Practice** to start with a random puzzle from the easiest band. Each set of ten gets progressively harder. Choose **Next puzzle** when you’re ready, even if you haven’t solved the current one. After the tenth puzzle, a fresh wave starts. Continue for as long as you like.

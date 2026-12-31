@@ -80,7 +80,7 @@ jobs:
       - name: Verify the deployed page and its application assets
         run: |
           cd .cloudflare/output/v1/workers/default/assets
-          for file in index.html assets/*.js assets/*.css; do
+          for file in index.html sw.js manifest.webmanifest rush-*.png assets/*.js assets/*.css; do
             url="https://rush.fortemate.com/${file#index.html}?revision=$GITHUB_SHA"
             for attempt in {1..24}; do
               if curl -fsS --compressed --max-time 10 "$url" -o "$RUNNER_TEMP/live" &&
