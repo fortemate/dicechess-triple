@@ -1,4 +1,6 @@
 import './style.css'
+import { Practice } from './practice.ts'
+import { practicePanel, practiceSummary, solutionPanel } from './practice-view.ts'
 import { Tutorial, captions } from './tutorial.ts'
 import { Booth } from './booth.ts'
 import { feedbackMs, rankedLimit, readyMs } from './draw.ts'
@@ -7,7 +9,7 @@ import { openLeaderboard } from './leaderboard.ts'
 import { icon, spark } from './art.ts'
 import catalog from './catalog.json'
 import { cells, squares } from './rules.ts'
-import { best, draw, limits, Run, saveBest, type Split, type Limit } from './run.ts'
+import { best, draw, Run, saveBest, type Split, type Limit } from './run.ts'
 import { replay, sample } from './review.ts'
 import {
   $,
@@ -38,9 +40,9 @@ const pref = (key: string, value?: string) => {
   }
 }
 
-let pace: Limit = limits.find((n) => n === Number(pref('pace'))) ?? 15
 let sound = pref('sound') !== 'off'
-let practice = false
+let retrying = false
+let practice: Practice | undefined
 let runId: string | undefined
 let bests: PuzzleBests = []
 let lastTick = 0
@@ -51,11 +53,12 @@ let cursor = 0
 let frame = 0,
   delay = 0
 let recent: string[] = []
-let screen: 'home' | 'play' | 'finish' = 'home'
+let screen: 'home' | 'play' | 'finish' | 'practice' | 'practice-finish' = 'home'
 let lesson = replay(sample)
 let index = 0,
   playing = false
 let reviewRound = 0
+let reviewingCapture = false
 
 const tutorial = new Tutorial(home, (effect) => cue(sound, effect))
 const booth = new Booth(catalog, home, () => void start())
@@ -86,12 +89,19 @@ for (const id of ['help', 'start', 'booth', 'practice', 'scores'])
   $(id).addEventListener('click', leaveExample, { capture: true })
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !document.querySelector('dialog[open]')) leaveExample()
-  // Held keys must not carry a player from the demo through Play and guest entry.
-  if (event.key === 'Enter' && event.repeat && screen === 'home') event.preventDefault()
+  // A held key must not activate the next control after a focus change.
+  if (
+    event.key === 'Enter' &&
+    event.repeat &&
+    (screen === 'home' || screen.startsWith('practice'))
+  ) {
+    event.preventDefault()
+  }
 })
 $('help').onclick = () => guide.showModal()
 $('leave').onclick = () => {
-  if (screen === 'finish') home()
+  if (screen === 'practice') finishPractice()
+  else if (screen === 'finish' || screen === 'practice-finish') home()
   else if (screen === 'play' && !run?.done) quit.showModal()
 }
 quit.onclose = () => {
@@ -101,7 +111,7 @@ quit.onclose = () => {
 $('scores').hidden = standalone
 $('online-guide').hidden = standalone
 $('scores').onclick = () => openLeaderboard()
-let replayPace: Limit = pace
+let replayPace: Limit = rankedLimit
 function selectLimit(value: Limit) {
   replayPace = value
   for (const node of $('retry-paces').querySelectorAll<HTMLButtonElement>('button'))
@@ -130,9 +140,11 @@ function stop() {
 }
 function switchScreen(to: typeof screen) {
   stop()
+  if (screen === 'practice-finish') $('practice-results').replaceChildren()
   screen = to
   document.body.dataset.screen = to
-  for (const id of ['home', 'play', 'finish']) $(id).hidden = to !== id
+  for (const id of ['home', 'play', 'finish', 'practice-finish']) $(id).hidden = to !== id
+  $('practice-panel').hidden = to !== 'practice'
   $('help').hidden = to !== 'home'
   $('leave').hidden = to === 'home'
   $('booth').hidden = to !== 'home'
@@ -141,21 +153,31 @@ function switchScreen(to: typeof screen) {
   $('download').hidden = to !== 'finish' || booth.active
   $('online-guide').hidden = standalone || booth.active
   $('leave-label').textContent = to === 'play' ? 'Exit run' : 'Home'
-  $('example').hidden = to === 'play'
+  $('leave-icon').innerHTML = icon(to === 'practice' ? 'flag' : 'close')
+  if (to === 'practice') $('leave-label').textContent = 'Finish'
+  const interactive = to === 'play' || to === 'practice'
+  $('example').hidden = interactive
   $('pace-summary').hidden = to !== 'finish'
   $('flash').hidden = true
   showHolder()
   showBestTime()
-  $('dice').classList.toggle('large', to === 'play')
-  ;(to === 'play' ? $('tray') : $('example')).prepend($('dice'))
-  const stageLabels = { play: 'Chessboard', home: 'Three-move example', finish: 'Review board' }
+  $('dice').classList.toggle('large', interactive)
+  const tray = to === 'play' ? 'tray' : 'practice-tray'
+  $(interactive ? tray : 'example').prepend($('dice'))
+  const stageLabels = {
+    play: 'Chessboard',
+    home: 'Three-move example',
+    finish: 'Review board',
+    practice: 'Practice board',
+    'practice-finish': 'Practice review',
+  }
   $('stage').setAttribute('aria-label', stageLabels[to])
   window.scrollTo(0, 0)
 }
 
 function exampleHeading() {
   if (screen === 'home') return 'Demo'
-  const title = run?.splits[reviewRound].outcome === 'capture' ? 'Your line' : 'Solution'
+  const title = reviewingCapture ? 'Your line' : 'Solution'
   return title + ' ' + pad(reviewRound + 1)
 }
 function moveStyle(i: number) {
@@ -169,6 +191,9 @@ function walkthrough() {
   showBoard(pos, faces(lesson.frames[0].dfen), from, -1, index ? lesson.path[index - 1] : undefined)
   if (move) $('trail').innerHTML = marker(from, move.slice(2, 4))
   const complete = index === 3
+  if (complete && screen !== 'home') playing = false
+  control()
+  if (screen === 'practice') return solutionPanel(move, index)
   const progressText = screen === 'home' ? index + 1 + '/3' : 'Move ' + (index + 1) + ' of 3'
   $('example-label').textContent =
     exampleHeading() + ' · ' + (complete ? 'Captured!' : progressText)
@@ -177,17 +202,21 @@ function walkthrough() {
     $('path').innerHTML = lesson.path
       .map((m, i) => `<span class="${moveStyle(i)}">${m.slice(0, 2)}–${m.slice(2, 4)}</span>`)
       .join('')
-  if (complete && screen === 'finish') playing = false
-  control()
 }
 function control() {
   clearTimeout(delay)
-  const label = screen === 'home' ? 'demo' : 'replay'
+  const demo = screen === 'practice'
+  const regularLabel = screen === 'home' ? 'demo' : 'replay'
+  const label = demo ? 'solution' : regularLabel
   const ended = index === 3 && !playing
   const action = ended ? 'Restart ' : 'Play '
   const symbol = ended ? 'retry' : 'play'
-  setIcon('toggle', (playing ? 'Pause ' : action) + label, playing ? 'pause' : symbol)
-  if (playing)
+  setIcon(
+    demo ? 'pause-solution' : 'toggle',
+    (playing ? 'Pause ' : action) + label,
+    playing ? 'pause' : symbol,
+  )
+  if (playing && !(demo && document.hidden))
     delay = window.setTimeout(
       () => {
         index = (index + 1) % 4
@@ -196,16 +225,24 @@ function control() {
       index !== 3 && screen === 'home' ? 1850 : 1450,
     )
 }
-$('toggle').onclick = () => {
+function togglePlayback() {
   if (tutorial.active) return home()
   if (!playing && index === 3) index = 0
   playing = !playing
   if (playing && index === 0) walkthrough()
   else control()
 }
+$('toggle').onclick = togglePlayback
+$('pause-solution').onclick = togglePlayback
+$('step-solution').onclick = () => {
+  playing = false
+  index = (index + 1) % 4
+  walkthrough()
+}
 function home() {
   switchScreen('home')
   run = undefined
+  practice = undefined
   booth.welcome()
   if (!booth.active) showBest()
   lesson = replay(sample)
@@ -214,7 +251,17 @@ function home() {
   walkthrough()
 }
 
-function updateBoard(animation?: string) {
+function activeGame() {
+  if (practice?.canMove) return practice
+  if (screen === 'play' && run?.active && !quit.open) return run
+}
+function updateBoard(animation?: string, noWin = false) {
+  if (practice) {
+    const canMove = practice.canMove
+    showBoard(practice.turn, faces(practice.dfen), selected, canMove ? cursor : -1, animation)
+    practicePanel(practice, moveHint(practice), noWin || !canMove)
+    return
+  }
   if (!run || screen !== 'play') return
   const opening = run.active
     ? run.deck[run.splits.length]
@@ -222,7 +269,7 @@ function updateBoard(animation?: string) {
   showBoard(run.turn, faces(opening), selected, run.active ? cursor : -1, animation)
   if (run.active) $('hint').textContent = moveHint(run)
 }
-function moveHint(game: Run) {
+function moveHint(game: Run | Practice) {
   if (selected) return 'Choose a marked square.'
   if (game.moves.length === 2) return 'Last move. Aim for the king.'
   const previous = game.moves[0]?.slice(2, 4)
@@ -230,36 +277,42 @@ function moveHint(game: Run) {
     return 'You can move the same piece again.'
   return 'Select a highlighted white piece.'
 }
+function makeMove(game: Run | Practice, uci: string, now: number) {
+  game.play(uci, now)
+  selected = ''
+  if (game instanceof Run && !game.active) return endRound(uci)
+  cue(sound, practice?.solved ? 'capture' : 'move')
+  updateBoard(uci)
+  if (practice && !practice.canMove) {
+    $(practice.solved ? 'practice-next' : 'undo').focus({ preventScroll: true })
+  }
+}
 function choose(i: number) {
   if (tutorial.active) return tutorial.choose(i)
-  const game = run
-  if (!game?.active || screen !== 'play' || quit.open) return
+  const game = activeGame()
+  if (!game) return
   const now = performance.now()
-  if (game.expire(now)) return endRound()
+  if (game instanceof Run && game.expire(now)) return endRound()
   cursor = i
   const sq = squares[i]
   const uci = selected + sq
-  if (selected && Object.hasOwn(game.turn.moves, uci)) {
-    game.play(uci, now)
-    selected = ''
-    if (!game.active) return endRound(uci)
-    cue(sound, 'move')
-    updateBoard(uci)
-  } else {
-    const legal = Object.keys(game.turn.moves).some((m) => m.startsWith(sq))
-    if (legal && selected !== sq) {
-      selected = sq
-      cue(sound, 'select')
-    } else selected = ''
-    updateBoard()
-  }
+  if (selected && Object.hasOwn(game.turn.moves, uci)) return makeMove(game, uci, now)
+  const legal = Object.keys(game.turn.moves).some((m) => m.startsWith(sq))
+  if (legal && selected !== sq) {
+    selected = sq
+    cue(sound, 'select')
+  } else selected = ''
+  updateBoard()
 }
 const cleanDrag = bindBoard(
   choose,
   (key) => {
     if (tutorial.active) return tutorial.key(key)
-    if (!run?.active) return
-    if (key === 'Escape') selected = ''
+    if (!activeGame()) return
+    if (key === 'Escape') {
+      selected = ''
+      practice?.clearHint(performance.now())
+    }
     if (key === 'ArrowLeft' && cursor % 8) cursor--
     if (key === 'ArrowRight' && cursor % 8 < 7) cursor++
     if (key === 'ArrowDown' && cursor < 56) cursor += 8
@@ -269,16 +322,17 @@ const cleanDrag = bindBoard(
   },
   (face) => {
     if (tutorial.active) return tutorial.choose()
-    if (!run?.active) return
-    const pieces = cells(run.turn.dfen)
-    const moves = Object.keys(run.turn.moves)
+    const game = activeGame()
+    if (!game) return
+    const pieces = cells(game.turn.dfen)
+    const moves = Object.keys(game.turn.moves)
     const choices = squares.filter(
       (sq, i) => pieces[i] === face && moves.some((m) => m.startsWith(sq)),
     )
     if (!choices.length) return
     const next = choices[(choices.indexOf(selected) + 1) % choices.length]
     choose(squares.indexOf(next))
-    if (run.active) focusSquare(cursor)
+    if (activeGame()) focusSquare(cursor)
   },
 )
 
@@ -345,14 +399,14 @@ function endRound(uci?: string) {
   cue(sound, roundFeedback(run.splits, bests[run.splits.length - 1]))
   delay = window.setTimeout(nextRound, feedbackMs)
 }
-async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
+async function start(retryDeck?: readonly string[]) {
   const current = ++generation
   switchScreen('play')
-  practice = practiceLimit !== undefined
+  retrying = !!retryDeck
   run = undefined
   runId = undefined
   bests = []
-  $('play').classList.toggle('practice', practice)
+  $('play').classList.toggle('retrying', retrying)
   $('board').inert = true
   $('trail').innerHTML = ''
   $('dice').innerHTML = ''
@@ -360,11 +414,11 @@ async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
   $('number').textContent = '01'
   $('score').textContent = '0'
   $('progress').replaceChildren()
-  const limit = practiceLimit ?? rankedLimit
+  const limit = retrying ? replayPace : rankedLimit
   clock(limit * 1000, limit)
   banner('ready', 'Get ready', limit + ' seconds per round')
   cue(sound, 'ready')
-  const session = practice || booth.active ? undefined : await deal(catalog)
+  const session = retrying || booth.active ? undefined : await deal(catalog)
   if (screen !== 'play' || generation !== current) return
   const local = booth.active ? booth.deal() : undefined
   runId = session?.runId
@@ -374,7 +428,7 @@ async function start(practiceLimit?: Limit, retryDeck?: readonly string[]) {
   run = new Run(deck, limit)
   progress()
   if (retryDeck) $('hint').textContent = 'Same ten positions'
-  else if (!practice && !runId && !booth.active) $('hint').textContent = 'Local run · Play White.'
+  else if (!runId && !booth.active) $('hint').textContent = 'Local run · Play White.'
   delay = window.setTimeout(nextRound, readyMs)
 }
 $('start').onclick = () => {
@@ -383,23 +437,87 @@ $('start').onclick = () => {
 }
 $('again').onclick = () => {
   if (booth.active) home()
-  else void start(practice ? run!.limit : undefined)
+  else void start()
 }
-function choosePractice(repeating: boolean) {
-  $('retry-title').textContent = repeating ? 'Retry this set' : 'Practice'
-  $('practice-info').textContent =
-    (repeating ? 'Same ten puzzles, same order.' : 'Ten fresh puzzles at your pace.') +
-    ' Practice stays on this device and doesn’t change your records.'
-  selectLimit(repeating ? run!.limit : pace)
+$('repeat').onclick = () => {
+  selectLimit(run!.limit)
   retry.showModal()
 }
-$('practice').onclick = () => choosePractice(false)
-$('repeat').onclick = () => choosePractice(true)
 $('retry-start').onclick = () => {
   retry.close()
-  pace = replayPace
-  pref('pace', String(pace))
-  void start(pace, run?.deck)
+  void start(run?.deck)
+}
+
+function enterPuzzle() {
+  if (!practice) return
+  stop()
+  cursor = squares.indexOf(Object.keys(practice.turn.moves)[0].slice(0, 2))
+  updateBoard()
+  focusSquare(cursor)
+}
+function startPractice() {
+  if (booth.active) return
+  switchScreen('practice')
+  practice = new Practice(catalog, performance.now(), recent)
+  enterPuzzle()
+}
+$('practice').onclick = startPractice
+$('new-practice').onclick = startPractice
+$('practice-next').onclick = () => {
+  practice?.next(performance.now())
+  enterPuzzle()
+}
+$('undo').onclick = () => {
+  if (!practice) return
+  practice.undo(performance.now())
+  enterPuzzle()
+}
+$('practice-hint').onclick = () => {
+  if (!practice) return
+  const now = performance.now()
+  selected = ''
+  if (practice.hintMove) {
+    practice.clearHint(now)
+    return updateBoard()
+  }
+  const move = practice.hint(now)
+  if (move) cursor = squares.indexOf(move.slice(0, 2))
+  updateBoard(undefined, !move)
+  if (move) focusSquare(cursor)
+}
+$('solution').onclick = () => {
+  if (!practice) return
+  stop()
+  practice.showSolution(performance.now())
+  lesson = replay(practice.dfen)
+  index = 0
+  playing = !reduced.matches
+  walkthrough()
+  $('step-solution').focus({ preventScroll: true })
+}
+$('try-yourself').onclick = () => {
+  practice?.retry(performance.now())
+  enterPuzzle()
+}
+document.addEventListener('visibilitychange', () => {
+  practice?.setHidden(document.hidden, performance.now())
+  if (practice?.demonstrating) control()
+})
+
+function finishPractice() {
+  if (!practice) return
+  const results = practice.results(performance.now())
+  recent = [...recent, ...results.slice(-150).map((r) => r.dfen)].slice(-150)
+  practice = undefined
+  switchScreen('practice-finish')
+  practiceSummary(results)
+  function inspectPractice(i: number) {
+    const puzzle = results[i]
+    reviewLine('practice-results', i, puzzle.dfen, puzzle.solved ? puzzle.moves : undefined)
+  }
+  bindReviewRows('practice-results', inspectPractice)
+  inspectPractice(0)
+  $('new-practice').focus({ preventScroll: true })
 }
 
 async function ranking(game: Run, id?: string) {
@@ -408,7 +526,7 @@ async function ranking(game: Run, id?: string) {
   const post = $('post')
   post.hidden = true
   post.onclick = null
-  section.hidden = practice || standalone || booth.active
+  section.hidden = retrying || standalone || booth.active
   if (section.hidden) return
   status.textContent = 'Local result · Not ranked'
   if (!id) return
@@ -442,22 +560,26 @@ async function ranking(game: Run, id?: string) {
 
 function inspect(i: number) {
   const split = run!.splits[i]
-  reviewRound = i
   showHolder(bests[i])
-  lesson = replay(split.dfen, split.outcome === 'capture' ? split.moves : undefined)
+  reviewLine('splits', i, split.dfen, split.outcome === 'capture' ? split.moves : undefined)
+}
+function reviewLine(list: string, i: number, dfen: string, moves?: string[]) {
+  reviewRound = i
+  reviewingCapture = !!moves
+  lesson = replay(dfen, moves)
   index = 0
   playing = !reduced.matches
-  for (const [j, row] of [...$('splits').children].entries())
+  for (const [j, row] of [...$(list).children].entries())
     row.setAttribute('aria-pressed', String(i === j))
   walkthrough()
 }
 $('download').onclick = () => {
   if (!run?.done) return
-  const sheet = resultsCsv(run.splits, run.limit, practice, catalog)
+  const sheet = resultsCsv(run.splits, run.limit, retrying, catalog)
   const url = URL.createObjectURL(new Blob([sheet], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.download =
-    'triple-rush-' + run.limit + 's-' + (practice ? 'practice-' : '') + Date.now() + '.csv'
+    'triple-rush-' + run.limit + 's-' + (retrying ? 'practice-' : '') + Date.now() + '.csv'
   link.href = url
   link.click()
   window.setTimeout(() => URL.revokeObjectURL(url), 30000)
@@ -474,10 +596,13 @@ function showSplits(splits: Split[], fastest?: number) {
       return `<button class="row" data-outcome="${s.outcome}" aria-label="Review round ${i + 1}, ${s.outcome}, ${seconds(s.elapsed)}, ${s.points} points"><span>${pad(i + 1)} ${badge}</span><span>${seconds(s.elapsed)}</span><span>${number(s.points)}</span><span>${icon('play')}</span></button>`
     })
     .join('')
-  ;[...$('splits').querySelectorAll('button')].forEach(
+  bindReviewRows('splits', inspect)
+}
+function bindReviewRows(list: string, review: (i: number) => void) {
+  ;[...$(list).querySelectorAll('button')].forEach(
     (row, i) =>
       (row.onclick = () => {
-        inspect(i)
+        review(i)
         if (
           $('stage').getBoundingClientRect().bottom > innerHeight ||
           $('stage').getBoundingClientRect().top < 0
@@ -490,7 +615,7 @@ function showSplits(splits: Split[], fastest?: number) {
   )
 }
 function summary(record: boolean, perfect: boolean) {
-  if (practice) return 'Practice'
+  if (retrying) return 'Set complete'
   if (record) return 'Personal best!'
   return perfect ? 'Perfect run!' : 'Run complete'
 }
@@ -498,11 +623,10 @@ function finish() {
   if (!run) return
   if (quit.open) quit.close('stay')
   switchScreen('finish')
-  $('again-label').textContent = practice ? 'New practice' : 'New run'
-  if (booth.active) $('again-label').textContent = 'Next player'
+  $('again-label').textContent = booth.active ? 'Next player' : 'New run'
   void ranking(run, runId)
   const { limit, score, splits } = run
-  const record = !practice && !booth.active && saveBest(limit, score)
+  const record = !retrying && !booth.active && saveBest(limit, score)
   const { solved, fastest, totalTime, thresholds } = stats(splits, limit)
   const perfect = solved === splits.length
   $('finish').classList.toggle('perfect', perfect)

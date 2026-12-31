@@ -11,8 +11,8 @@ function apiRequests(page: Page) {
   return calls
 }
 
-async function startPractice(page: Page, seconds: number, button = '#practice') {
-  await page.locator(button).click()
+async function retrySet(page: Page, seconds: number) {
+  await page.locator('#repeat').click()
   await expect(page.locator('#retry')).toBeVisible()
   const pace = page.locator(`#retry-paces [data-pace="${seconds}"]`)
   await pace.click()
@@ -28,19 +28,6 @@ async function timeoutRounds(page: Page, first: number, seconds: number) {
     await page.clock.fastForward(1300)
   }
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'finish')
-}
-
-async function finishPractice(page: Page, seconds: number) {
-  await ready(page, 1)
-  await playLine(page, solution(position(await opening(page))))
-  await expect(page.locator('#flash')).toHaveClass('win')
-  await page.clock.fastForward(1300)
-  await timeoutRounds(page, 2, seconds)
-  await expect(page.locator('#summary')).toHaveText('Practice')
-  await expect(page.locator('#stats')).toContainText(`1/10 kings · ${seconds}s per round`)
-  await expect(page.locator('#points')).not.toHaveText('0')
-  await page.locator('#leave').click()
-  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
 }
 
 test.beforeEach(async ({ page }) => {
@@ -124,49 +111,35 @@ test('a live puzzle improvement stays provisional and never carries over to prac
   await expect(page.locator('#target')).toBeHidden()
   await page.locator('#leave').click()
   await page.locator('#quit [value="end"]').click()
-  await startPractice(page, 10)
-  await ready(page, 1)
+  await page.locator('#practice').click()
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'practice')
   await expect(page.locator('#target')).toBeHidden()
   await page.locator('#audio').click()
   await expect(page.locator('#audio')).toHaveAccessibleName('Mute sound')
   expect(calls).toHaveLength(1)
 })
 
-test('five-second deadlines award zero and New run stays in practice', async ({ page }) => {
+test('a timed retry stays local and New run returns to ten-second competition', async ({
+  page,
+}) => {
+  await page.locator('#start').click()
+  await timeoutRounds(page, 1, 10)
+
   const calls = apiRequests(page)
-  await startPractice(page, 5)
+  await retrySet(page, 5)
   await timeoutRounds(page, 1, 5)
   await expect(page.locator('#splits button[data-outcome="timeout"]')).toHaveCount(10)
   await expect(page.locator('#points')).toHaveText('0')
-
-  await page.locator('#again').click()
-  await finishPractice(page, 5)
-  await expect(page.locator('#best')).toBeHidden()
+  await expect(page.locator('#summary')).toHaveText('Set complete')
+  await expect(page.locator('#ranking')).toBeHidden()
   expect(calls).toEqual([])
-})
 
-for (const seconds of [5, 10, 15]) {
-  test(`fresh ${seconds}s practice stays local and leaves the 10s record alone`, async ({
-    page,
-  }) => {
-    // Existing players can have saved records for the other clocks.
-    await page.evaluate(() => {
-      localStorage.setItem('fortemate.triple.best.10', '123')
-      localStorage.setItem('fortemate.triple.best.15', '456')
-    })
-    await page.reload()
-    await expect(page.locator('#best')).toHaveText('123 pts')
-    const calls = apiRequests(page)
-    await startPractice(page, seconds)
-    await finishPractice(page, seconds)
-    await expect(page.locator('#best')).toHaveText('123 pts')
-    const saved = await page.evaluate(() =>
-      [5, 10, 15].map((s) => localStorage.getItem('fortemate.triple.best.' + s)),
-    )
-    expect(saved).toEqual([null, '123', '456'])
-    expect(calls).toEqual([])
-  })
-}
+  await page.getByRole('button', { name: 'New run' }).click()
+  await ready(page, 1)
+  await expect(page.locator('#whole')).toHaveText('09')
+  expect(calls).toHaveLength(1)
+  expect(calls[0]).toContain('/api/start')
+})
 
 test('all 64 squares fit inside the frame, including mobile WebKit', async ({ page }) => {
   const verify = async () => {
@@ -226,7 +199,7 @@ test('drag, keyboard, die shortcut and late third move', async ({ page, hasTouch
   await expect(tile(c.slice(2))).toHaveAttribute('data-piece', 'k')
 })
 
-test('a faster practice retry keeps the original 10s personal best', async ({ page }) => {
+test('a faster timed retry keeps the original 10s personal best', async ({ page }) => {
   await page.locator('#start').click()
   await ready(page, 1)
   const first = await opening(page)
@@ -250,14 +223,14 @@ test('a faster practice retry keeps the original 10s personal best', async ({ pa
     line.map((m) => m.slice(0, 2) + '–' + m.slice(2)).join(''),
   )
   const calls = apiRequests(page)
-  await startPractice(page, 10, '#repeat')
+  await retrySet(page, 10)
   await ready(page, 1)
   expect(await opening(page)).toBe(first)
   await expect(page.locator('#whole')).toHaveText('09')
   await playLine(page, line)
   await page.clock.fastForward(1300)
   await timeoutRounds(page, 2, 10)
-  await expect(page.locator('#summary')).toHaveText('Practice')
+  await expect(page.locator('#stats')).toContainText('1/10 kings · 10s per round')
   const retry = await page.locator('#points').innerText()
   expect(Number(retry.replaceAll(',', ''))).toBeGreaterThan(Number(score.replaceAll(',', '')))
   await page.locator('#leave').click()
@@ -311,8 +284,10 @@ test('standalone HTML works without a network and exports a timed report', async
   expect(csv[1]).toMatch(/,3,miss,\d+,0$/)
   expect(csv[10]).toMatch(/^fresh,10000,10,.*,0,timeout,10000,0$/)
   await page.locator('#leave').click()
-  await startPractice(page, 15)
-  await ready(page, 1)
-  await expect(page.locator('#whole')).toHaveText('14')
+  await page.locator('#practice').click()
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'practice')
+  await playLine(page, solution(position(await opening(page))))
+  await page.locator('#leave').click()
+  await expect(page.locator('#practice-results [data-outcome=independent]')).toHaveCount(1)
   expect(calls).toEqual([])
 })

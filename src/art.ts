@@ -25,6 +25,10 @@ export function piece(c: string) {
  </g></svg>`
 }
 const icons: Record<string, string> = {
+  undo: '<path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 0 12h-2"/>',
+  bulb: '<path d="M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9ZM10 21h4"/>',
+  eye: '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  step: '<path d="M5 5v14l10-7ZM19 5v14"/>',
   monitor:
     '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4M13 6l-4 5h6l-4 4"/>',
   expand: '<path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/>',
