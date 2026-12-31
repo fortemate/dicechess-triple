@@ -242,7 +242,7 @@ body:not([data-screen='home']) #booth-sidebar,
     width: 100%;
   }
 }
-@media (max-width: 404px) {
+@media (max-width: 455px) {
   #help {
     font-size: 0;
     gap: 0;
