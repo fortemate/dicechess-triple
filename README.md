@@ -107,6 +107,8 @@ Only builds from `main` can deploy. The deployment job uses the tested artifact,
 
 ## Credits
 
+[How we checked AI-assisted work](AI_SHOWCASE.md) follows three changes from board rendering to the final score, with a puzzle you can verify locally.
+
 Wood, capture and crown sound effects were generated with ElevenLabs, trimmed and levelled for Triple Rush. Both editions embed the clips and play them locally with Web Audio.
 
 Based on [Fortemate Dice Chess Blitz](https://github.com/fortemate/dicechess-blitz/tree/9bd7539d582bfef96c812e52360f02c368fd6b1b), including the board artwork, rules adapter and position analysis. Uses [Dice Chess Engine](https://github.com/fortemate/dicechess-engine) 0.19.3. Code under AGPL-3.0-only. See [LICENSE](LICENSE) and [notices](public/notices.txt).
