@@ -158,6 +158,40 @@ test('an active exit prompt cannot hold the station past three minutes', async (
   await expect(page.locator('#home')).toBeVisible()
 })
 
+test('a final capture just before handoff keeps the score and puzzle record', async ({ page }) => {
+  await pauseClock(page)
+  await page.goto('/')
+  await station(page)
+  const start = await page.evaluate(() => Date.now())
+  await page.locator('#start').click()
+  await page.locator('#booth-name').fill('Knight')
+  await page.locator('#booth-go').click()
+  for (let i = 1; i <= 9; i++) {
+    await page.clock.fastForward(1250)
+    await page.clock.runFor(40)
+    await ready(page, i)
+    await page.clock.fastForward(10100)
+  }
+  await page.locator('#leave').click()
+  await keepVisitActive(page, start, () => page.keyboard.press('Tab'))
+  await page.locator('#quit [value="stay"]').click()
+  await page.clock.runFor(3500)
+  await ready(page, 10)
+  await playLine(page, solution(position(await opening(page))))
+  await expect(page.locator('#flash')).toHaveClass('win')
+  const points = await page.locator('#score').innerText()
+  // The visit ends half a second into the final capture animation.
+  await page.clock.fastForward(500)
+  await expect(page.locator('#home')).toBeVisible()
+  await expect(page.locator('#booth-top li')).toContainText([points])
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('fortemate.triple.booth.1')!),
+  )
+  expect(saved.records).toMatchObject([{ name: 'Knight' }])
+  await page.clock.fastForward(1500)
+  await expect(page.locator('#home')).toBeVisible()
+})
+
 test('a late entry after sleep cannot start a run or interrupt solo practice', async ({ page }) => {
   await pauseClock(page)
   await page.goto('/')

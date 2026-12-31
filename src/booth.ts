@@ -186,8 +186,11 @@ export class Booth {
     return { deck, bests: this.data.bests(deck) }
   }
 
-  finish(run: Run) {
-    const result = this.data.finish(this.player, run.splits)
+  record(run: Run) {
+    return this.data.finish(this.player, run.splits)
+  }
+
+  showResults(result: ReturnType<BoothStore['finish']>) {
     const bar = $('booth-result')
     bar.hidden = false
     bar.querySelector('bdi')!.textContent = this.player
