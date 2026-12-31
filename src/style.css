@@ -984,6 +984,26 @@ body[data-screen='home'] .die:not(.used):first-child,
 body[data-screen='home'] .die.used + .die:not(.used) {
   background: var(--yellow);
 }
+body[data-booth] #installation {
+  display: none;
+}
+#installation {
+  margin-top: 1em;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--raised, #eeeaff);
+  font-size: 0.94rem;
+}
+#installation summary {
+  cursor: pointer;
+  font-weight: 850;
+}
+#installation > :not(summary) {
+  margin-top: 0.65em;
+}
+#offline-status {
+  font-weight: 750;
+}
 dialog::backdrop {
   background: #1f174775;
   backdrop-filter: blur(4px);

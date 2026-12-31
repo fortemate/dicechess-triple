@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "Triple Rush · Dice Chess",
+  "short_name": "Triple Rush",
+  "description": "Find a three-move capture in ten seconds or practice at your own pace.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eeeaff",
+  "theme_color": "#f1eeff",
+  "categories": ["games"],
+  "icons": [
+    { "src": "rush-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "rush-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "rush-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

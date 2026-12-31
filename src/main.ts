@@ -1,4 +1,5 @@
 import './style.css'
+import { setupInstall } from './install.ts'
 import { Practice } from './practice.ts'
 import { practicePanel, practiceSummary, solutionPanel } from './practice-view.ts'
 import { Tutorial, captions } from './tutorial.ts'
@@ -652,3 +653,4 @@ function finish(visit?: ReturnType<Booth['record']>) {
   cue(sound, record ? 'personal' : ending)
 }
 home()
+setupInstall()
