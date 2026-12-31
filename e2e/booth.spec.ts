@@ -70,6 +70,9 @@ test('visitors on one station get fresh sets and a daily board without a global 
   }
   expect(seen.size).toBe(20)
   await expect(page.locator('#booth-result bdi')).toHaveText('Guest 01')
+  await expect(page.locator('#practice-missed')).toBeHidden()
+  await expect(page.locator('#example-label')).toContainText('Solution 01')
+  await expect(page.locator('#trail g')).toBeVisible()
   await page.locator('#again').click()
   await expect(page.locator('#booth-top li')).toHaveCount(1)
   await page.locator('#booth').click()

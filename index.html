@@ -157,7 +157,7 @@
             </div>
             <div id="practice-line" hidden></div>
             <button id="practice-next" class="primary">
-              Next puzzle<span data-icon="arrow"></span>
+              <span id="practice-next-label">Next puzzle</span><span data-icon="arrow"></span>
             </button>
           </div>
         </section>
@@ -167,7 +167,8 @@
           <div id="practice-stats"></div>
           <div class="sheet">
             <div class="row cap">
-              <span>Puzzle</span><span>Time</span><span>Result</span><span></span>
+              <span id="practice-column">Puzzle</span><span>Time</span><span>Result</span
+              ><span></span>
             </div>
             <div id="practice-list">
               <fieldset id="practice-results" aria-label="Choose a puzzle to review"></fieldset>
@@ -175,6 +176,9 @@
           </div>
           <button id="new-practice" class="primary">
             <span data-icon="practice"></span>New practice
+          </button>
+          <button id="back-to-run" class="primary" hidden>
+            <span data-icon="undo"></span>Back to results
           </button>
         </section>
 
@@ -199,6 +203,10 @@
             </div>
             <fieldset id="splits" aria-label="Choose a round to review"></fieldset>
           </div>
+          <button id="practice-missed" class="tool" hidden>
+            <span data-icon="practice"></span>Practice missed puzzles
+            <span id="missed-count"></span>
+          </button>
           <div id="actions">
             <button class="primary" id="again">
               <span data-icon="play"></span><span id="again-label">New run</span>
@@ -302,8 +310,9 @@
       </p>
       <p id="practice-guide">
         <b>Practice</b> gives you unlimited time. Undo moves, ask for a hint or watch a solution.
-        Choose Finish to review your puzzles. Practice and timed retries stay on your device and
-        never affect records.
+        Choose Finish to review your puzzles. After a run, choose <b>Practice missed puzzles</b>
+        to retry mistakes and timeouts. Practice and timed retries stay on your device and never
+        affect records.
       </p>
       <small
         >Arrow keys move the cursor. Enter selects. Esc clears the selection. You can also drag a

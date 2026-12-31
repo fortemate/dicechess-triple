@@ -1,12 +1,63 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import catalog from '../src/catalog.json' with { type: 'json' }
-import { Practice, practiceOutcome, practiceStats } from '../src/practice.ts'
+import { missedPuzzles, Practice, practiceOutcome, practiceStats } from '../src/practice.ts'
 import { solution } from '../src/review.ts'
+import { Run } from '../src/run.ts'
 
 const kings = '8/8/8/8/5k2/2K5/8/8 w - - 0 1 KKK'
 const clearance = 'rn1k1b2/pp3pp1/4p3/1b2r2p/8/2P1P3/P1PBpPPP/2RQKB1R w - - 0 1 BQR'
 const deck = Array.from({ length: 10 }, (_, i) => (i % 2 ? clearance : kings))
+
+test('missed practice restores original boards and dice in order without changing a scored run', () => {
+  const run = new Run(deck, 10)
+  for (let i = 0; i < deck.length; i++) {
+    run.start(0)
+    if (i === 1) {
+      run.play(solution(run.turn)[0], 500)
+      run.expire(10000)
+    } else if (i === 6) {
+      for (const move of ['c3b2', 'b2a1', 'a1a2']) run.play(move, 750)
+    } else {
+      for (const move of solution(run.turn)) run.play(move, 1000)
+    }
+  }
+  const original = structuredClone(run.splits)
+  const missed = missedPuzzles(run.splits)
+  assert.deepEqual(missed, [
+    { round: 2, dfen: clearance },
+    { round: 7, dfen: kings },
+  ])
+  const p = new Practice({ missed }, 0)
+  assert.equal(p.turn.dfen, clearance)
+  assert.equal(p.lastPuzzle, false)
+  for (const move of solution(p.turn)) p.play(move, 60000)
+  assert.ok(p.next(61000))
+  assert.equal(p.turn.dfen, kings)
+  assert.deepEqual(p.moves, [])
+  assert.ok(p.lastPuzzle)
+  p.showSolution(63000)
+  p.retry(64000)
+  assert.equal(p.next(65000), false)
+  assert.deepEqual(
+    p.results(65000).map((r) => [r.round, practiceOutcome(r)]),
+    [
+      [2, 'independent'],
+      [7, 'viewed'],
+    ],
+  )
+  assert.deepEqual(run.splits, original)
+  assert.equal(run.score, 72000)
+})
+
+test('a single missed puzzle ends at the recap and never draws a random board', () => {
+  const p = new Practice({ missed: [{ round: 10, dfen: kings }] }, 0)
+  assert.ok(p.lastPuzzle)
+  assert.equal(p.next(100), false)
+  assert.equal(p.results(200).length, 1)
+  assert.equal(p.results(200)[0].round, 10)
+  assert.throws(() => new Practice({ missed: [] }, 0), RangeError)
+})
 
 test('practice keeps drawing fresh difficulty waves after ten positions', () => {
   const size = catalog.length / 10

@@ -28,8 +28,11 @@ function status(game: Practice, instruction: string, deadEnd: boolean) {
 }
 
 export function practicePanel(game: Practice, instruction: string, deadEnd: boolean) {
-  $('practice-number').textContent = pad(game.history.length + 1)
-  $('practice-mode').textContent = 'No time limit'
+  const index = game.history.length
+  const { missed } = game
+  $('practice-number').textContent = missed ? index + 1 + '/' + missed.length : pad(index + 1)
+  $('practice-mode').textContent = missed ? 'Round ' + pad(missed[index].round) : 'No time limit'
+  $('practice-next-label').textContent = game.lastPuzzle ? 'View recap' : 'Next puzzle'
   $('solution-tools').hidden = true
   $('practice-tools').hidden = game.solved
   $('practice-line').hidden = !game.solved
@@ -58,6 +61,8 @@ const labels = {
 }
 
 export function practiceSummary(results: PracticeResult[]) {
+  const unit = results[0]?.round === undefined ? 'Puzzle' : 'Round'
+  $('practice-column').textContent = unit
   const { attempted, independent, assisted, viewed, skipped, average, fastest } =
     practiceStats(results)
   $('practice-stats').innerHTML = `
@@ -73,7 +78,8 @@ export function practiceSummary(results: PracticeResult[]) {
   $('practice-results').innerHTML = results
     .map((item, i) => {
       const outcome = practiceOutcome(item)
-      return `<button class="row" data-outcome="${outcome}" aria-label="Review puzzle ${i + 1}, ${labels[outcome]}, ${duration(item.elapsed)}"><span>${pad(i + 1)}</span><span>${duration(item.elapsed)}</span><span>${labels[outcome]}</span><span>${icon('play')}</span></button>`
+      const number = item.round ?? i + 1
+      return `<button class="row" data-outcome="${outcome}" aria-label="Review ${unit.toLowerCase()} ${number}, ${labels[outcome]}, ${duration(item.elapsed)}"><span>${pad(number)}</span><span>${duration(item.elapsed)}</span><span>${labels[outcome]}</span><span>${icon('play')}</span></button>`
     })
     .join('')
   $('practice-list').scrollTop = 0

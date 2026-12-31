@@ -1,9 +1,19 @@
 import { draw } from './draw.ts'
 import { continuation } from './review.ts'
 import { captured, position, step, type Position } from './rules.ts'
+import type { Split } from './run.ts'
+
+export function missedPuzzles(splits: readonly Split[]) {
+  return splits.flatMap(({ outcome, dfen }, index) =>
+    outcome === 'capture' ? [] : [{ round: index + 1, dfen }],
+  )
+}
+
+type PracticeSource = readonly string[] | { missed: readonly { round: number; dfen: string }[] }
 
 export type PracticeResult = {
   dfen: string
+  round?: number
   moves: string[]
   elapsed: number
   solved: boolean
@@ -45,7 +55,7 @@ export class Practice {
   hinted = false
   viewed = false
   hintMove?: string
-  private readonly catalog: readonly string[]
+  private readonly source: PracticeSource
   private recent: readonly string[]
   private queue: string[] = []
   private frames: Position[]
@@ -54,17 +64,30 @@ export class Practice {
   private since: number
   private spent = 0
 
-  constructor(catalog: readonly string[], now: number, recent: readonly string[] = []) {
-    this.catalog = catalog
+  constructor(source: PracticeSource, now: number, recent: readonly string[] = []) {
+    this.source = source
     this.recent = recent
     this.frames = [this.deal()]
     this.since = now
   }
 
+  get missed() {
+    return 'missed' in this.source ? this.source.missed : undefined
+  }
+
+  get lastPuzzle() {
+    return this.missed?.length === this.history.length + 1
+  }
+
   private deal() {
+    if ('missed' in this.source) {
+      const puzzle = this.source.missed[this.history.length]
+      if (!puzzle) throw new RangeError('No missed puzzles to practice')
+      return position(puzzle.dfen)
+    }
     // Refill in difficulty waves, building only the active puzzle's legal tree.
     if (!this.queue.length) {
-      this.queue = draw(this.catalog, this.recent)
+      this.queue = draw(this.source, this.recent)
       this.recent = [...this.recent, ...this.queue].slice(-150)
     }
     return position(this.queue.shift()!)
@@ -156,6 +179,7 @@ export class Practice {
   private result(now: number): PracticeResult {
     return {
       dfen: this.dfen,
+      ...(this.missed && { round: this.missed[this.history.length].round }),
       moves: [...this.moves],
       elapsed: Math.floor(this.elapsed(now)),
       solved: this.solved,
@@ -169,6 +193,7 @@ export class Practice {
   }
 
   next(now: number) {
+    if (this.lastPuzzle) return false
     this.history.push(this.result(now))
     this.frames = [this.deal()]
     this.moves.length = 0
@@ -178,5 +203,6 @@ export class Practice {
     this.hintMove = undefined
     this.since = now
     this.spent = 0
+    return true
   }
 }

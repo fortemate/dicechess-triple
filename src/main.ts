@@ -1,5 +1,5 @@
 import './style.css'
-import { Practice } from './practice.ts'
+import { missedPuzzles, Practice } from './practice.ts'
 import { practicePanel, practiceSummary, solutionPanel } from './practice-view.ts'
 import { Tutorial, captions } from './tutorial.ts'
 import { Booth } from './booth.ts'
@@ -93,7 +93,7 @@ document.addEventListener('keydown', (event) => {
   if (
     event.key === 'Enter' &&
     event.repeat &&
-    (screen === 'home' || screen.startsWith('practice'))
+    (screen === 'home' || (screen === 'finish' && !booth.active) || screen.startsWith('practice'))
   ) {
     event.preventDefault()
   }
@@ -457,15 +457,18 @@ function enterPuzzle() {
 }
 function startPractice() {
   if (booth.active) return
+  const missed = screen === 'finish' && run?.done ? missedPuzzles(run.splits) : undefined
+  if (missed?.length === 0) return
   switchScreen('practice')
-  practice = new Practice(catalog, performance.now(), recent)
+  practice = new Practice(missed ? { missed } : catalog, performance.now(), recent)
   enterPuzzle()
 }
 $('practice').onclick = startPractice
 $('new-practice').onclick = startPractice
+$('practice-missed').onclick = startPractice
 $('practice-next').onclick = () => {
-  practice?.next(performance.now())
-  enterPuzzle()
+  if (practice?.next(performance.now())) enterPuzzle()
+  else finishPractice()
 }
 $('undo').onclick = () => {
   if (!practice) return
@@ -507,17 +510,26 @@ document.addEventListener('visibilitychange', () => {
 function finishPractice() {
   if (!practice) return
   const results = practice.results(performance.now())
-  recent = [...recent, ...results.slice(-150).map((r) => r.dfen)].slice(-150)
+  const fromRun = !!practice.missed
+  if (!fromRun) recent = [...recent, ...results.slice(-150).map((r) => r.dfen)].slice(-150)
   practice = undefined
   switchScreen('practice-finish')
   practiceSummary(results)
   function inspectPractice(i: number) {
-    const puzzle = results[i]
-    reviewLine('practice-results', i, puzzle.dfen, puzzle.solved ? puzzle.moves : undefined)
+    reviewLine('practice-results', i, results[i])
   }
   bindReviewRows('practice-results', inspectPractice)
   inspectPractice(0)
-  $('new-practice').focus({ preventScroll: true })
+  $('new-practice').hidden = fromRun
+  $('back-to-run').hidden = !fromRun
+  $(fromRun ? 'back-to-run' : 'new-practice').focus({ preventScroll: true })
+}
+
+// Restore the original report without saving, verifying or scoring the run again.
+$('back-to-run').onclick = () => {
+  if (!run?.done || booth.active) return
+  switchScreen('finish')
+  showRunReview(run)
 }
 
 async function ranking(game: Run, id?: string) {
@@ -558,19 +570,37 @@ async function ranking(game: Run, id?: string) {
   post.onclick = () => openLeaderboard(id, showScores)
 }
 
-function inspect(i: number) {
+function showRunReview(game: Run) {
+  const missed = missedPuzzles(game.splits)
+  const offerPractice = !booth.active && missed.length > 0
+  $('practice-missed').hidden = !offerPractice
+  $('missed-count').textContent = String(missed.length)
+  const round = missed[0]?.round ?? game.splits.length
+  inspect(round - 1, offerPractice)
+  $('again').focus({ preventScroll: true })
+}
+function inspect(i: number, preview = false) {
   const split = run!.splits[i]
   showHolder(bests[i])
-  reviewLine('splits', i, split.dfen, split.outcome === 'capture' ? split.moves : undefined)
+  reviewLine('splits', i, { ...split, solved: split.outcome === 'capture' }, preview)
 }
-function reviewLine(list: string, i: number, dfen: string, moves?: string[]) {
-  reviewRound = i
-  reviewingCapture = !!moves
-  lesson = replay(dfen, moves)
+type ReviewPuzzle = { dfen: string; moves: string[]; solved: boolean; round?: number }
+function reviewLine(list: string, i: number, puzzle: ReviewPuzzle, preview = false) {
+  reviewRound = puzzle.round === undefined ? i : puzzle.round - 1
+  reviewingCapture = puzzle.solved
+  lesson = replay(puzzle.dfen, puzzle.solved ? puzzle.moves : undefined)
   index = 0
-  playing = !reduced.matches
+  playing = !preview && !reduced.matches
   for (const [j, row] of [...$(list).children].entries())
     row.setAttribute('aria-pressed', String(i === j))
+  // Keep the first missed puzzle unspoiled until the player requests the replay.
+  if (preview) {
+    showBoard(lesson.frames[0], faces(puzzle.dfen), '', -1)
+    $('example-label').textContent = 'Round ' + pad(i + 1)
+    $('path').textContent = 'Watch solution'
+    setIcon('toggle', 'Show solution', 'play')
+    return
+  }
   walkthrough()
 }
 $('download').onclick = () => {
@@ -644,9 +674,7 @@ function finish() {
     bests = result.bests
     markRecords(splits, bests, result.player)
   }
-  const missed = splits.findIndex((s) => s.outcome !== 'capture')
-  inspect(missed < 0 ? 9 : missed)
-  $('again').focus({ preventScroll: true })
+  showRunReview(run)
   const ending = perfect ? 'perfect' : 'finish'
   cue(sound, record ? 'personal' : ending)
 }

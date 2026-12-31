@@ -29,6 +29,14 @@ Choose **Practice** to start with a random puzzle from the easiest band. Each se
 
 Time is shown only after a solve or in the recap. The clock pauses while a hint or demonstration is visible and while the tab is hidden. Average and best times include solves with or without hints and exclude viewed or skipped puzzles. Practice is local, works offline and leaves all records untouched.
 
+### Practice missed puzzles
+
+After **Play** or **Retry set**, choose **Practice missed puzzles** to revisit mistakes and timeouts in their original order. Each puzzle starts with its original board and all three dice. The first missed board stays still on the results screen until you request its solution.
+
+Practice at your own pace with the usual hints, undo and solution playback. The progress counter shows your place in the set. The round number links each puzzle to the original run. Choose **View recap** on the last puzzle or **Finish** to stop early. **Back to results** restores the timed report, including any option to post the original score. Practicing never changes that score.
+
+This option appears only when there are missed puzzles. Booth mode keeps its automatic replays and handoff to the next visitor.
+
 ## Booth mode
 
 Select **Booth mode → Play on one screen**. The welcome screen has one Play button and the station’s top five for today. This also works from the downloaded [standalone HTML](https://rush.fortemate.com/Triple-Rush.html) with the network disconnected. Use one player window per station.
@@ -71,7 +79,7 @@ Posting shares the chosen nickname, best score, kings captured and posting time.
 
 The report includes the actual time of each attempt, the total time spent playing, and successful captures before each applicable deadline. At 15 seconds, the report also shows which captures fit inside 5 and 10 seconds. That comparison describes the run just played. It cannot predict how someone might play under a shorter clock.
 
-- Select a round to watch your winning line or a solution for a missed puzzle.
+- Select a round to watch your winning line or a solution for a missed puzzle. For a second attempt without seeing the answer, choose **Practice missed puzzles** first.
 - **New run** starts another competition. Only fresh 10-second Play runs update the personal best on this device.
 - **Retry set** repeats the same boards in order with a 5, 10 or 15 second clock. Timed retries stay local and leave all records untouched.
 - **Save CSV** exports one row per round on this device. Puzzle numbers are local catalog indices. Timed retries keep the existing `practice` label in CSV files for compatibility.

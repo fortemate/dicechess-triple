@@ -96,7 +96,36 @@ body[data-screen='practice'] {
   border-color: var(--ink);
   color: var(--ink);
 }
+#practice-missed {
+  width: 100%;
+  margin-top: 4cqw;
+  border-radius: 17px;
+  height: max(42px, 10cqw);
+  font-size: clamp(14px, 4.15cqw, 18px);
+}
+#missed-count {
+  min-width: 1.65em;
+  line-height: 1.65;
+  border-radius: 1em;
+  background: var(--green);
+  color: var(--ink);
+  font-size: 0.9em;
+}
+@media (min-width: 941px) and (max-height: 870px) {
+  [data-screen='finish'] main:has(#practice-missed:not([hidden])) {
+    padding-block: 14px 20px;
+  }
+  #finish:has(#practice-missed:not([hidden])) .row {
+    min-height: max(27px, 4.2svh);
+  }
+}
+@media (max-width: 620px) and (max-height: 665px) {
+  #finish:has(#practice-missed:not([hidden])) .row {
+    min-height: 31px;
+  }
+}
 #practice-next,
+#back-to-run,
 #new-practice {
   width: 100%;
   height: clamp(46px, 13cqw, 62px);
