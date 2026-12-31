@@ -93,13 +93,6 @@
             <p>10 rounds. 10 seconds per round.</p>
           </div>
           <button class="primary" id="start"><span data-icon="play"></span>Play</button>
-          <section id="booth-standings" hidden aria-labelledby="booth-title">
-            <h2 id="booth-title">
-              <span data-icon="trophy"></span>Today’s top 5 <small>On this station</small>
-            </h2>
-            <ol id="booth-top"></ol>
-            <p id="booth-empty">Set the first score of the day!</p>
-          </section>
           <div class="modes">
             <button class="tool" id="practice"><span data-icon="practice"></span>Practice</button>
             <button class="tool" id="scores"><span data-icon="trophy"></span>Leaderboard</button>
@@ -206,6 +199,39 @@
             <button id="repeat" class="tool"><span data-icon="retry"></span>Retry set</button>
           </div>
         </section>
+        <aside id="booth-sidebar" hidden>
+          <section id="booth-standings" aria-labelledby="booth-title">
+            <h2 id="booth-title">
+              <span data-icon="trophy"></span>Today’s top 5 <small>On this station</small>
+            </h2>
+            <ol id="booth-top"></ol>
+            <p id="booth-empty">Set the first score of the day!</p>
+          </section>
+          <figure class="phone-invite">
+            <!-- https://rush.fortemate.com/ · QR version 3-Q with a four-module quiet zone. -->
+            <img
+              class="phone-qr"
+              src="./src/phone-qr.svg?inline"
+              alt="Scan to open Triple Rush"
+              draggable="false"
+            />
+            <figcaption>
+              <strong>Play on your phone</strong>
+              <small>rush.fortemate.com</small>
+              <svg
+                viewBox="0 0 74 31"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M70 3Q51 33 5 17M19 7 4 17 15 28" />
+              </svg>
+            </figcaption>
+          </figure>
+        </aside>
       </div>
       <section id="stage" aria-label="Three-move example">
         <div class="frame">

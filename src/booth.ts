@@ -116,7 +116,7 @@ export class Booth {
     $('booth').setAttribute('aria-pressed', String(on))
     $('booth-enable').hidden = on
     $('booth-disable').hidden = !on
-    $('booth-standings').hidden = !on
+    $('booth-sidebar').hidden = !on
     $('booth-guide').hidden = !on
     clearInterval(this.timer)
     if (on) this.timer = window.setInterval(() => this.tick(), 250)

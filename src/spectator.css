@@ -34,6 +34,9 @@
 .system-font .arena .challenge {
   font-size: 10cqw;
 }
+.system-font .phone-invite strong {
+  font: 900 6.6cqw/1.1 sans-serif;
+}
 .system-font .arena #clock #fraction {
   font-size: 19cqw;
 }
@@ -137,7 +140,7 @@
 .arena .challenge,
 .arena .points strong,
 .arena .standings b,
-.arena .standings strong {
+.arena li strong {
   font:
     400 12.5cqw/1.16 Anton,
     Impact,
@@ -257,7 +260,7 @@
   white-space: nowrap;
   text-align: left;
 }
-.arena .standings strong {
+.arena li strong {
   font-size: 7cqw;
 }
 .arena li:first-child:not(.vacant) {
@@ -276,7 +279,10 @@
   background: var(--divider, #dad1ff);
   color: var(--text);
 }
-.arena .gap:not(:empty),
+.arena .gap {
+  min-height: 1.35em;
+}
+.arena .gap,
 .arena .captures:not(:empty) {
   margin-top: 6cqw;
 }
@@ -289,7 +295,7 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .arena {
-    width: min(91vw, 56svh);
+    width: min(91vw, 50svh);
     grid-template-columns: 46% 46%;
     column-gap: 8%;
     row-gap: 2svh;

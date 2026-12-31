@@ -58,6 +58,7 @@ function setup(doc: Document) {
   for (const slot of doc.querySelectorAll<HTMLElement>('[data-mirror]'))
     slot.id = slot.dataset.mirror!
   doc.querySelector('h2')!.insertAdjacentHTML('afterbegin', icon('trophy'))
+  doc.querySelector('.standings')!.append(document.querySelector('.phone-invite')!.cloneNode(true))
   const mast = doc.querySelector('.mast')!
   const brand = document.querySelector('.brand')!
   const copy = brand.cloneNode(false) as Element

@@ -35,6 +35,8 @@ Select **Booth mode → Play on one screen**. The welcome screen has one Play bu
 
 For two screens, choose **Booth mode → Open spectator screen**. Move the new window to the second display and use its fullscreen control. The audience sees the board, dice, timer, score, gap to first place and station standings. Only the player window handles moves and sound. No sign-in or connection between devices is needed. The display also works with the offline HTML. If the browser blocks pop-ups, allow one for this page or keep playing on the laptop. Closing the display leaves the game running. Reopen it from the welcome screen.
 
+Visitors can scan **Play on your phone** below the top five. The QR code stays in place on the spectator display throughout the run. On the player screen it appears at welcome and after the run when the window is at least 960 × 580 CSS pixels. The code is built into both editions and opens [Triple Rush](https://rush.fortemate.com/) without a nickname, score or session ID. Only the phone needs a connection to load the site.
+
 - Press **Play**, leave the nickname blank for a guest number or enter a name to show at the booth, then choose **Start run**. Use different nicknames for different people. Play ten rounds of ten seconds each.
 - Every visitor gets a fresh draw, including the first puzzle. The station draws once from each difficulty band and deals all 4,000 positions before starting another cycle. Starting a run reserves all ten, even if the player leaves early.
 - The station keeps each nickname’s highest positive score in a local top five and the fastest eligible time for each puzzle. Equal scores keep arrival order. Both boards reset at local midnight, based on the finish date. The puzzle rotation continues across days.

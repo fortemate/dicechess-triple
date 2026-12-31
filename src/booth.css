@@ -124,8 +124,95 @@
 }
 body[data-booth] #home .pb,
 body[data-booth] .modes,
-body[data-booth] #guide small:has(a) {
+body[data-booth] #guide small:has(a),
+body:not([data-screen='home']) #booth-sidebar,
+#booth-sidebar .phone-invite {
   display: none;
+}
+.phone-invite {
+  display: flex;
+  align-items: center;
+  gap: 5cqw;
+  margin: 8cqw 0 0;
+  text-align: left;
+}
+.phone-qr {
+  flex: none;
+  width: 49%;
+  aspect-ratio: 1;
+  background: white;
+  color-scheme: only light;
+  border: max(2px, 0.75cqw) solid var(--ink);
+  border-radius: 4cqw;
+  box-shadow: 0 1.2cqw var(--ink);
+}
+.phone-invite strong {
+  display: block;
+  font:
+    400 8cqw/1.1 Anton,
+    Impact,
+    sans-serif;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+.phone-invite small {
+  display: block;
+  margin-top: 2cqw;
+  font-size: 4.65cqw;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  color: var(--muted, #554e72);
+}
+.phone-invite svg {
+  display: block;
+  width: 19cqw;
+  margin-top: 1.5cqw;
+  color: var(--highlight, #6549cc);
+}
+/* A third column keeps the board at its usual size and the Play button clear. */
+@media (min-width: 960px) and (min-height: 580px) {
+  body[data-booth]:is([data-screen='home'], [data-screen='finish']) main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--edge) minmax(0, 1fr);
+    gap: 3%;
+    width: min(94%, 170svh, 1630px);
+  }
+  body[data-booth]:is([data-screen='home'], [data-screen='finish']) #panel {
+    display: contents;
+  }
+  body[data-booth] #finish,
+  #booth-sidebar {
+    container-type: inline-size;
+    text-align: center;
+  }
+  body[data-screen='finish'] #booth-sidebar {
+    display: block;
+  }
+  #booth-sidebar {
+    order: 1;
+  }
+  #booth-sidebar .phone-invite {
+    display: flex;
+  }
+  #booth-standings {
+    width: 100%;
+    margin: 0;
+  }
+  @container (max-width: 250px) {
+    #booth-title small {
+      display: none;
+    }
+  }
+  body[data-booth] #finish .row {
+    font-size: max(12px, 4cqw);
+  }
+  body[data-booth] #finish .row.cap,
+  body[data-booth] #finish .row small {
+    font-size: max(9px, 3cqw);
+  }
+  body[data-booth] #stats {
+    font-size: max(10px, 3.85cqw);
+  }
 }
 @media (min-width: 941px), (min-width: 621px) and (orientation: landscape) {
   body[data-booth] #home {
@@ -181,7 +268,8 @@ body[data-booth] #guide small:has(a) {
     margin-top: 4cqw;
   }
 }
-@media (max-width: 620px) and (max-height: 740px) {
+@media (max-width: 620px) and (max-height: 740px),
+  (max-height: 550px) and (orientation: landscape) {
   body[data-booth][data-screen='home'] .intro p {
     display: none;
   }

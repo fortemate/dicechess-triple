@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { playLine } from './play.ts'
+import { loadFullStandings, playLine } from './play.ts'
 
 test('the demo explains repeated dice and keeps the notation for run reviews', async ({ page }) => {
   await page.clock.install()
@@ -82,21 +82,7 @@ test('a held Enter cannot skip the example and deal a real set', async ({ page }
 
 test('the guided board stays still on a small phone with five scores', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
-  await page.goto('/')
-  await page.evaluate(() =>
-    localStorage.setItem(
-      'fortemate.triple.booth.1',
-      JSON.stringify({
-        day: new Date().toDateString(),
-        rows: Array.from({ length: 5 }, (_, i) => ({
-          name: 'Visitor ' + i,
-          score: 40000 - i,
-          kings: 8,
-        })),
-      }),
-    ),
-  )
-  await page.reload()
+  await loadFullStandings(page)
   await page.click('#booth')
   await page.click('#booth-enable')
   await expect(page.locator('#booth-top li')).toHaveCount(5)
