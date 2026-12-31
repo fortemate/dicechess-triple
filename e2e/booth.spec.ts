@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { opening, playLine, ready } from './play.ts'
+import { keepVisitActive, opening, pauseClock, playLine, ready } from './play.ts'
 import { position } from '../src/rules.ts'
 import { solution } from '../src/review.ts'
 
@@ -56,6 +56,7 @@ test('visitors on one station get fresh sets and a daily board without a global 
   await page.locator('#splits button').first().click()
   await page.clock.fastForward(5000)
   await expect(page.locator('#finish')).toBeVisible()
+  await page.mouse.move(110, 120)
   await page.clock.fastForward(5500)
   await expect(page.locator('#booth-top li')).toContainText(['White Knight'])
   await expect(page.locator('#booth-top li')).toContainText([points])
@@ -108,6 +109,75 @@ test('an unattended guest, guide, setup or quit dialog cannot strand the booth',
   await page.clock.fastForward(10500)
   await expect(page.locator('#home')).toBeVisible()
   await expect(page.locator('#booth-top li')).toHaveCount(0)
+})
+
+test('active nickname entry leaves time for all ten rounds and a fresh visit', async ({ page }) => {
+  await pauseClock(page)
+  await page.goto('/')
+  await station(page)
+  await page.locator('#start').click()
+  await expect(page.locator('#entry-seconds')).toHaveText('30')
+  await page.clock.fastForward(25000)
+  await page.locator('#booth-name').fill('Still typing')
+  await page.clock.fastForward(19999)
+  await expect(page.locator('#booth-entry')).toBeVisible()
+  await expect(page.locator('#entry-seconds')).toHaveText('1')
+  await page.clock.fastForward(1)
+  await expect(page.locator('#booth-entry')).toBeHidden()
+  await expect(page.locator('#start')).toBeFocused()
+  await page.locator('#start').click()
+  await expect(page.locator('#booth-name')).toHaveValue('')
+  await page.locator('#booth-go').click()
+  await page.clock.fastForward(1100)
+  await page.clock.runFor(40)
+  await ready(page, 1)
+  await expect(page.locator('#booth-top li')).toHaveCount(0)
+})
+
+test('an active exit prompt cannot hold the station past three minutes', async ({ page }) => {
+  await pauseClock(page)
+  await page.goto('/')
+  await station(page)
+  const start = await page.evaluate(() => Date.now())
+  await page.locator('#start').click()
+  await page.clock.fastForward(20000)
+  await page.locator('#booth-go').click()
+  await page.clock.fastForward(1000)
+  await page.clock.runFor(40)
+  await ready(page, 1)
+  await playLine(page, solution(position(await opening(page))))
+  await page.locator('#leave').click()
+  await keepVisitActive(page, start, () => page.keyboard.press('Tab'))
+  await page.clock.fastForward(3999)
+  await expect(page.locator('#quit')).toBeVisible()
+  await page.clock.fastForward(1)
+  await expect(page.locator('#quit')).toBeHidden()
+  await expect(page.locator('#home')).toBeVisible()
+  await expect(page.locator('#booth-top li')).toHaveCount(0)
+  await page.clock.fastForward(2000)
+  await expect(page.locator('#home')).toBeVisible()
+})
+
+test('a late entry after sleep cannot start a run or interrupt solo practice', async ({ page }) => {
+  await pauseClock(page)
+  await page.goto('/')
+  await station(page)
+  await page.locator('#start').click()
+  await page.locator('#booth-name').fill('Before sleep')
+  // The wall clock jumps while the browser is suspended. Submit runs before the next timer.
+  await page.clock.setSystemTime(new Date(2027, 0, 1, 13, 5))
+  await page.locator('#booth-go').click()
+  await expect(page.locator('#booth-entry')).toBeHidden()
+  await expect(page.locator('#home')).toBeVisible()
+  await page.locator('#start').click()
+  await page.locator('#booth-go').click()
+  await page.locator('#leave').click()
+  await page.locator('#quit [value="end"]').click()
+  await page.locator('#booth').click()
+  await page.locator('#booth-disable').click()
+  await page.locator('#practice').click()
+  await page.clock.fastForward(181000)
+  await expect(page.locator('#practice-panel')).toBeVisible()
 })
 
 test('a late ranked response cannot reserve a booth set', async ({ page }) => {

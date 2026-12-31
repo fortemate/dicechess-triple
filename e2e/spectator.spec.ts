@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 import { pathToFileURL } from 'node:url'
 import catalog from '../src/catalog.json' with { type: 'json' }
-import { opening, playLine, ready } from './play.ts'
+import { keepVisitActive, opening, pauseClock, playLine, ready } from './play.ts'
 import { position } from '../src/rules.ts'
 import { solution } from '../src/review.ts'
-
-async function pauseClock(page: Page) {
-  await page.clock.install({ time: new Date(2027, 0, 1, 13) })
-  await page.clock.pauseAt(new Date(2027, 0, 1, 13, 1))
-}
 
 async function startGuest(page: Page, screen: Page, name: string) {
   await page.locator('#start').click()
@@ -151,6 +146,44 @@ test('standalone spectator mirrors play, the final score and the idle reset with
   await page.locator('#booth-disable').click()
   await expect.poll(() => screen.isClosed()).toBe(true)
   expect(requests).toEqual([])
+})
+
+test('active replays cannot keep the results on either screen beyond the visit', async ({
+  page,
+  context,
+}) => {
+  await context.setOffline(true)
+  await pauseClock(page)
+  await page.goto(pathToFileURL('dist/Triple-Rush.html').href)
+  const screen = await openDisplay(page)
+  const start = await page.evaluate(() => Date.now())
+  await startGuest(page, screen, 'Rook')
+  await page.clock.fastForward(1100)
+  await page.clock.runFor(40)
+  await ready(page, 1)
+  await page.clock.fastForward(800)
+  await playLine(page, solution(position(await opening(page))))
+  for (let i = 2; i <= 10; i++) {
+    await page.clock.fastForward(1250)
+    await page.clock.runFor(40)
+    await ready(page, i)
+    await page.clock.fastForward(10100)
+  }
+  await page.clock.fastForward(1250)
+  await expect(screen.locator('.phase')).toHaveText('Final score')
+  const replay = page.locator('#splits button').last()
+  await keepVisitActive(page, start, () => replay.click())
+  await page.clock.fastForward(250)
+  await expect(page.locator('#booth-seconds')).toHaveText('4')
+  await page.clock.fastForward(3749)
+  await expect(screen.locator('.phase')).toHaveText('Final score')
+  await page.clock.fastForward(1)
+  await cleanDemo(screen)
+  await expect(page.locator('#booth-top li')).toContainText(['Rook'])
+  await startGuest(page, screen, 'Next')
+  await page.clock.fastForward(1100)
+  await page.clock.runFor(40)
+  await ready(page, 1)
 })
 
 test('closing the second screen does not interrupt the game or prevent reopening it', async ({

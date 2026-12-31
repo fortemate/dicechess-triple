@@ -369,7 +369,7 @@ function progress() {
 }
 function nextRound() {
   // Don't reveal unseen boards while the tab is hidden. An open round still expires.
-  if (!run || screen !== 'play') return
+  if (!run || screen !== 'play' || (booth.active && booth.expireVisit())) return
   if (run.done) return finish()
   frame = requestAnimationFrame(() => {
     if (!run) return
